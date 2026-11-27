@@ -1,0 +1,34 @@
+import express from 'express'
+import 'dotenv/config'
+import cors from 'cors'
+import connectDB from './config/db.js'
+import authRoutes from './routes/auth.routes.js'
+import cookieParser from "cookie-parser";
+import candidateRoutes from './routes/candidate.routes.js'
+import companyRoutes from './routes/company.routes.js';
+import postRoutes from './routes/post.routes.js'
+import likeRoutes from './routes/like.routes.js'
+const app = express();
+const PORT = process.env.PORT || 3000;
+
+await connectDB();
+
+app.use(express.json());
+app.use(cookieParser());
+app.use(cors());
+
+
+app.get('/', (req,res)=>{
+    res.send('server is ready');
+})
+
+app.use('/api/auth', authRoutes);
+app.use('/api/candidates',candidateRoutes);
+app.use('/api/companies',companyRoutes);
+app.use('/api/posts',postRoutes);
+app.use('/api/posts', likeRoutes);
+
+
+app.listen(PORT,()=>{
+    console.log(`app is running on ${PORT}`);
+})
