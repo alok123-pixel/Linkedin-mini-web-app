@@ -11,6 +11,7 @@ import SavedPosts from './pages/saved/SavedPosts';
 import ResumeDashboard from './pages/resume/ResumeDashboard';
 import ResumeBuilder from './pages/resume/ResumeBuilder';
 import PublicResume from './pages/resume/PublicResume';
+import Landing from './pages/Landing';
 import {Toaster} from 'react-hot-toast'
 
 
@@ -44,7 +45,7 @@ function App() {
        </Route>
 
        {/* Default route */}
-       <Route path='/' element={<Navigate to='/feed' replace />} />
+       <Route path='/' element={<Landing/>} />
 
 
        {/* Not Found */}
