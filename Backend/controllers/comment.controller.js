@@ -56,7 +56,9 @@ export const getPostComments = async(req,res,next) =>{
             return res.status(404).json({success:false,message:'Post not found or unavailable'})
         }
 
-        const comments = (await Comment.find({post: id}).populate('author', 'name email role')).sort({createdAt : -1});
+        const comments = await Comment.find({post: id})
+            .populate('author', 'name email role')
+            .sort({ createdAt: -1 });
 
         return res.status(200).json({success:true,totalcomments:comments.length,comments});
 

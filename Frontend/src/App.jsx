@@ -1,14 +1,39 @@
-import { Navigate, Route, Routes } from "react-router-dom";
-import Auth from "./pages/Auth";
-import CandidateDashboard from "./pages/candidate.jsx/Dashboard";
+import {Routes,Route,Navigate} from 'react-router-dom'
+import Login from './pages/auth/Login';
+import Register from './pages/auth/register';
+import ProtectedRoute from './routes/ProtectedRoutes';
+import Feed from './pages/feed/Feed';
+import CandidateProfile from './pages/candidate.jsx/candidateProfile';
+import {Toaster} from 'react-hot-toast'
+
+
 
 function App() {
   return (
-    <Routes>
-      <Route path="/" element={<Auth />} />
-      <Route path="/candidate/dashboard" element={<CandidateDashboard />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    <>
+    <Toaster position="top-right" />
+     <Routes>
+       {/* Public routes */}
+       <Route path='/login' element={<Login/>} />
+       <Route path='/register' element={<Register/>} />
+
+       {/* Protected routes */}
+       <Route element={<ProtectedRoute/>}>
+         <Route path='/feed' element={<Feed/>} />
+          <Route path="/candidate/profile" element={<CandidateProfile />} />
+       </Route>
+
+       {/* Default route */}
+       <Route path='/' element={<Navigate to='/feed' replace />} />
+
+
+       {/* Not Found */}
+      <Route path="*" element={<Navigate to="/login" replace />} />
+
+
+
+     </Routes>
+     </>
   );
 }
 

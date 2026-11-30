@@ -185,6 +185,21 @@ export const login = async (req, res, next) => {
   }
 };
 
+// GET CURRENT USER
+export const getCurrentUser = (req, res) => {
+  const { _id, name, email, role } = req.user;
+
+  return res.status(200).json({
+    success: true,
+    user: {
+      id: _id,
+      name,
+      email,
+      role,
+    },
+  });
+};
+
 // REFRESH ACCESS TOKEN
 export const refreshToken = async (req, res, next) => {
   try {

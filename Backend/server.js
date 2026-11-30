@@ -8,6 +8,7 @@ import candidateRoutes from './routes/candidate.routes.js'
 import companyRoutes from './routes/company.routes.js';
 import postRoutes from './routes/post.routes.js'
 import likeRoutes from './routes/like.routes.js'
+import commentRoutes from './routes/comment.routes.js'
 const app = express();
 const PORT = process.env.PORT || 3000;
 
@@ -15,7 +16,10 @@ await connectDB();
 
 app.use(express.json());
 app.use(cookieParser());
-app.use(cors());
+app.use(cors({
+    origin: 'http://localhost:5173',
+    credentials: true,
+}));
 
 
 app.get('/', (req,res)=>{
@@ -27,6 +31,7 @@ app.use('/api/candidates',candidateRoutes);
 app.use('/api/companies',companyRoutes);
 app.use('/api/posts',postRoutes);
 app.use('/api/posts', likeRoutes);
+app.use('/api/posts',commentRoutes)
 
 
 app.listen(PORT,()=>{

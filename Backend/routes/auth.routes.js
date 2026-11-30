@@ -1,5 +1,6 @@
 import express from 'express';
-import {register, login, refreshToken, logout} from '../controllers/auth/auth.controller.js';
+import {register, login, getCurrentUser, refreshToken, logout} from '../controllers/auth/auth.controller.js';
+import { protect } from '../middlewares/auth.middleware.js';
 
 const router = express.Router();
 
@@ -8,6 +9,9 @@ router.post('/register',register);
 
 // login route
 router.post('/login', login);
+
+// get currently authenticated user
+router.get('/me', protect, getCurrentUser);
 
 // refresh token route
 router.post('/refresh',refreshToken);
