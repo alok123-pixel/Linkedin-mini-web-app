@@ -1,7 +1,6 @@
 
 import Post from "../models/post.model.js";
-import Like from "../models/like.model.js";
-import Comment from "../models/comment.model.js";
+import { enrichPostsWithEngagement } from "../utils/postEnrichment.js";
 
 // CREATE POST
 export const createPost = async (req, res, next) => {
@@ -62,79 +61,11 @@ export const getAllPosts = async (req, res, next) => {
       status: "active",
     });
 
-    // Get post IDs
-    const postIds = posts.map((post) => post._id);
-
-    // Fetch likes, user's likes and comment counts
-    const [likeCounts, userLikes, commentCounts] =
-      await Promise.all([
-        // Total likes per post
-        Like.aggregate([
-          {
-            $match: {
-              post: { $in: postIds },
-            },
-          },
-          {
-            $group: {
-              _id: "$post",
-              count: { $sum: 1 },
-            },
-          },
-        ]),
-
-        // Posts liked by current user
-        Like.find({
-          post: { $in: postIds },
-          user: req.user._id,
-        })
-          .select("post")
-          .lean(),
-
-        // Total comments per post
-        Comment.aggregate([
-          {
-            $match: {
-              post: { $in: postIds },
-            },
-          },
-          {
-            $group: {
-              _id: "$post",
-              count: { $sum: 1 },
-            },
-          },
-        ]),
-      ]);
-
-    // Create like count map
-    const likeCountMap = new Map(
-      likeCounts.map((item) => [
-        item._id.toString(),
-        item.count,
-      ])
+    // Attach likes, comments, and saved status
+    const postsWithDetails = await enrichPostsWithEngagement(
+      posts,
+      req.user._id
     );
-
-    // Create liked post ID set
-    const likedPostIds = new Set(
-      userLikes.map((like) => like.post.toString())
-    );
-
-    // Create comment count map
-    const commentCountMap = new Map(
-      commentCounts.map((item) => [
-        item._id.toString(),
-        item.count,
-      ])
-    );
-
-    // Attach likes and comments information
-    const postsWithDetails = posts.map((post) => ({
-      ...post,
-      likesCount: likeCountMap.get(post._id.toString()) || 0,
-      isLiked: likedPostIds.has(post._id.toString()),
-      commentsCount: commentCountMap.get(post._id.toString()) || 0,
-    }));
 
     const totalPages = Math.ceil(totalPosts / limit);
 

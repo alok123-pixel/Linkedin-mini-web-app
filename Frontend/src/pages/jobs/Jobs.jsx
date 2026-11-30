@@ -1,0 +1,445 @@
+import { useCallback, useEffect, useState } from "react";
+import toast from "react-hot-toast";
+import { BriefcaseBusiness, Loader2, Plus, Search } from "lucide-react";
+
+import Navbar from "../../components/layout/Navbar";
+import Sidebar from "../../components/layout/Sidebar";
+import JobCard from "../../components/jobs/JobCard";
+import JobFormModal from "../../components/jobs/JobFormModal";
+import ApplyJobModal from "../../components/jobs/ApplyJobModal";
+import ApplicantsModal from "../../components/jobs/ApplicantsModal";
+import api from "../../services/api";
+import { useAuth } from "../../context/AuthContext";
+
+const APPLICATION_BADGE_STYLES = {
+  pending: "bg-amber-50 text-amber-700",
+  reviewed: "bg-blue-50 text-blue-700",
+  shortlisted: "bg-indigo-50 text-indigo-700",
+  accepted: "bg-emerald-50 text-emerald-700",
+  rejected: "bg-red-50 text-red-600",
+};
+
+function Jobs() {
+  const { user } = useAuth();
+  const isCompany = user?.role === "company";
+  const isCandidate = user?.role === "candidate";
+
+  const [activeTab, setActiveTab] = useState(
+    isCompany ? "my-jobs" : "browse"
+  );
+
+  const [jobs, setJobs] = useState([]);
+  const [myJobs, setMyJobs] = useState([]);
+  const [myApplications, setMyApplications] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  const [search, setSearch] = useState("");
+  const [employmentType, setEmploymentType] = useState("");
+
+  // Modals
+  const [showJobForm, setShowJobForm] = useState(false);
+  const [editingJob, setEditingJob] = useState(null);
+  const [savingJob, setSavingJob] = useState(false);
+
+  const [applyingJob, setApplyingJob] = useState(null);
+  const [submittingApplication, setSubmittingApplication] = useState(false);
+
+  const [selectedJobForApplicants, setSelectedJobForApplicants] =
+    useState(null);
+
+  const fetchBrowseJobs = useCallback(async () => {
+    const params = {};
+    if (search.trim()) params.search = search.trim();
+    if (employmentType) params.employmentType = employmentType;
+
+    const response = await api.get("/jobs", { params });
+    setJobs(response.data.jobs || []);
+  }, [search, employmentType]);
+
+  const fetchCompanyJobs = useCallback(async () => {
+    const response = await api.get("/jobs/my");
+    setMyJobs(response.data.jobs || []);
+  }, []);
+
+  const fetchCandidateApplications = useCallback(async () => {
+    const response = await api.get("/applications/my");
+    setMyApplications(response.data.applications || []);
+  }, []);
+
+  useEffect(() => {
+    let ignore = false;
+
+    const loadData = async () => {
+      try {
+        if (activeTab === "browse") {
+          const params = {};
+          if (search.trim()) params.search = search.trim();
+          if (employmentType) params.employmentType = employmentType;
+          const response = await api.get("/jobs", { params });
+          if (!ignore) setJobs(response.data.jobs || []);
+        } else if (activeTab === "my-jobs" && isCompany) {
+          const response = await api.get("/jobs/my");
+          if (!ignore) setMyJobs(response.data.jobs || []);
+        } else if (activeTab === "applications" && isCandidate) {
+          const response = await api.get("/applications/my");
+          if (!ignore) setMyApplications(response.data.applications || []);
+        }
+      } catch (error) {
+        if (!ignore) {
+          toast.error(
+            error.response?.data?.message || "Unable to load jobs data."
+          );
+        }
+      } finally {
+        if (!ignore) setLoading(false);
+      }
+    };
+
+    loadData();
+
+    return () => {
+      ignore = true;
+    };
+  }, [activeTab, search, employmentType, isCompany, isCandidate]);
+
+  const handleSaveJob = async (payload) => {
+    try {
+      setSavingJob(true);
+
+      const request = editingJob
+        ? api.put(`/jobs/${editingJob._id}`, payload)
+        : api.post("/jobs", payload);
+
+      await toast.promise(request, {
+        loading: editingJob ? "Updating job..." : "Posting job...",
+        success: editingJob
+          ? "Job updated successfully!"
+          : "Job posted successfully!",
+        error: (error) =>
+          error.response?.data?.message || "Unable to save job.",
+      });
+
+      setShowJobForm(false);
+      setEditingJob(null);
+      await fetchCompanyJobs();
+    } catch (error) {
+      console.error("Save job error:", error);
+    } finally {
+      setSavingJob(false);
+    }
+  };
+
+  const handleDeleteJob = async (jobId) => {
+    if (!window.confirm("Are you sure you want to delete this job?")) return;
+
+    try {
+      await toast.promise(api.delete(`/jobs/${jobId}`), {
+        loading: "Deleting job...",
+        success: "Job deleted",
+        error: (error) =>
+          error.response?.data?.message || "Unable to delete job.",
+      });
+
+      setMyJobs((prev) => prev.filter((job) => job._id !== jobId));
+    } catch (error) {
+      console.error("Delete job error:", error);
+    }
+  };
+
+  const handleApplySubmit = async (payload) => {
+    if (!applyingJob) return;
+
+    try {
+      setSubmittingApplication(true);
+
+      await toast.promise(
+        api.post(`/applications/jobs/${applyingJob._id}`, payload),
+        {
+          loading: "Submitting application...",
+          success: "Application submitted!",
+          error: (error) =>
+            error.response?.data?.message || "Unable to apply.",
+        }
+      );
+
+      setApplyingJob(null);
+      await Promise.all([fetchBrowseJobs(), fetchCandidateApplications()]);
+    } catch (error) {
+      console.error("Apply error:", error);
+    } finally {
+      setSubmittingApplication(false);
+    }
+  };
+
+  const switchTab = (nextTab) => {
+    setLoading(true);
+    setActiveTab(nextTab);
+  };
+
+  return (
+    <div className="min-h-screen bg-[#f3f5f8]">
+      <Navbar />
+
+      <main className="mx-auto grid max-w-7xl grid-cols-1 items-start gap-6 px-4 py-6 md:grid-cols-12">
+        {/* Left Sidebar */}
+        <div className="w-full md:col-span-4 lg:col-span-3 lg:sticky lg:top-24 lg:self-start">
+          <Sidebar />
+        </div>
+
+        {/* Main Content */}
+        <div className="min-w-0 space-y-5 md:col-span-8 lg:col-span-9">
+          {/* Header & Tabs */}
+          <div className="flex flex-col justify-between gap-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center">
+            <div>
+              <h1 className="flex items-center gap-2 text-xl font-bold text-gray-900">
+                <BriefcaseBusiness size={22} className="text-blue-600" />
+                Jobs & Opportunities
+              </h1>
+              <p className="mt-1 text-sm text-gray-500">
+                {isCompany
+                  ? "Post openings, review applicants, and manage hiring."
+                  : "Discover active openings and track your applications."}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {isCompany && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => switchTab("my-jobs")}
+                    className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
+                      activeTab === "my-jobs"
+                        ? "bg-blue-50 text-blue-700"
+                        : "text-gray-600 hover:bg-gray-100"
+                    }`}
+                  >
+                    Manage Jobs
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => switchTab("browse")}
+                    className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
+                      activeTab === "browse"
+                        ? "bg-blue-50 text-blue-700"
+                        : "text-gray-600 hover:bg-gray-100"
+                    }`}
+                  >
+                    Job Board
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingJob(null);
+                      setShowJobForm(true);
+                    }}
+                    className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+                  >
+                    <Plus size={16} />
+                    Post a Job
+                  </button>
+                </>
+              )}
+
+              {isCandidate && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => switchTab("browse")}
+                    className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
+                      activeTab === "browse"
+                        ? "bg-blue-50 text-blue-700"
+                        : "text-gray-600 hover:bg-gray-100"
+                    }`}
+                  >
+                    Browse Jobs
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => switchTab("applications")}
+                    className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
+                      activeTab === "applications"
+                        ? "bg-blue-50 text-blue-700"
+                        : "text-gray-600 hover:bg-gray-100"
+                    }`}
+                  >
+                    My Applications
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* Search & Filter (Browse tab) */}
+          {activeTab === "browse" && (
+            <div className="flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:flex-row">
+              <div className="flex flex-1 items-center gap-2 rounded-xl bg-gray-100 px-3.5 py-2.5">
+                <Search size={17} className="text-gray-500" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search by job title, location, or skill..."
+                  className="w-full bg-transparent text-sm text-gray-700 outline-none placeholder:text-gray-500"
+                />
+              </div>
+
+              <select
+                value={employmentType}
+                onChange={(e) => setEmploymentType(e.target.value)}
+                className="rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 outline-none focus:border-blue-500"
+              >
+                <option value="">All Types</option>
+                <option value="full-time">Full-time</option>
+                <option value="part-time">Part-time</option>
+                <option value="internship">Internship</option>
+                <option value="contract">Contract</option>
+              </select>
+            </div>
+          )}
+
+          {/* Content Area */}
+          {loading ? (
+            <div className="flex items-center justify-center gap-2 rounded-2xl border border-gray-200 bg-white py-16 text-gray-500 shadow-sm">
+              <Loader2 className="animate-spin" size={20} />
+              Loading...
+            </div>
+          ) : activeTab === "my-jobs" && isCompany ? (
+            myJobs.length > 0 ? (
+              <div className="space-y-4">
+                {myJobs.map((job) => (
+                  <JobCard
+                    key={job._id}
+                    job={job}
+                    isCompanyOwner
+                    onEdit={(selected) => {
+                      setEditingJob(selected);
+                      setShowJobForm(true);
+                    }}
+                    onDelete={handleDeleteJob}
+                    onViewApplicants={setSelectedJobForApplicants}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-gray-200 bg-white p-12 text-center shadow-sm">
+                <p className="text-base font-semibold text-gray-800">
+                  No jobs posted yet
+                </p>
+                <p className="mt-1 text-sm text-gray-500">
+                  Click "Post a Job" to publish your first opening.
+                </p>
+              </div>
+            )
+          ) : activeTab === "applications" && isCandidate ? (
+            myApplications.length > 0 ? (
+              <div className="space-y-4">
+                {myApplications.map((app) => (
+                  <div
+                    key={app._id}
+                    className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm"
+                  >
+                    <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                      <div>
+                        <h3 className="text-base font-bold text-gray-900">
+                          {app.job?.title || "Job"}
+                        </h3>
+                        <p className="text-sm text-gray-600">
+                          {app.companyProfile?.companyName ||
+                            app.job?.company?.name ||
+                            "Company"}{" "}
+                          · {app.job?.location}
+                        </p>
+                      </div>
+
+                      <span
+                        className={`w-fit rounded-full px-3 py-1 text-xs font-semibold capitalize ${
+                          APPLICATION_BADGE_STYLES[app.status] ||
+                          "bg-gray-100 text-gray-600"
+                        }`}
+                      >
+                        {app.status}
+                      </span>
+                    </div>
+
+                    {app.coverLetter && (
+                      <p className="mt-3 rounded-xl bg-gray-50 p-3 text-xs text-gray-600">
+                        {app.coverLetter}
+                      </p>
+                    )}
+
+                    <p className="mt-3 text-xs text-gray-400">
+                      Applied on {new Date(app.appliedAt).toLocaleDateString()}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-gray-200 bg-white p-12 text-center shadow-sm">
+                <p className="text-base font-semibold text-gray-800">
+                  No applications yet
+                </p>
+                <p className="mt-1 text-sm text-gray-500">
+                  Browse open positions and submit your first application.
+                </p>
+              </div>
+            )
+          ) : jobs.length > 0 ? (
+            <div className="space-y-4">
+              {jobs.map((job) => (
+                <JobCard
+                  key={job._id}
+                  job={job}
+                  isCandidate={isCandidate}
+                  onApply={setApplyingJob}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-gray-200 bg-white p-12 text-center shadow-sm">
+              <p className="text-base font-semibold text-gray-800">
+                No active jobs found
+              </p>
+              <p className="mt-1 text-sm text-gray-500">
+                Try adjusting your search or filter criteria.
+              </p>
+            </div>
+          )}
+        </div>
+      </main>
+
+      {showJobForm && (
+        <JobFormModal
+          job={editingJob}
+          saving={savingJob}
+          onClose={() => {
+            setShowJobForm(false);
+            setEditingJob(null);
+          }}
+          onSubmit={handleSaveJob}
+        />
+      )}
+
+      {applyingJob && (
+        <ApplyJobModal
+          job={applyingJob}
+          submitting={submittingApplication}
+          onClose={() => setApplyingJob(null)}
+          onSubmit={handleApplySubmit}
+        />
+      )}
+
+      {selectedJobForApplicants && (
+        <ApplicantsModal
+          job={selectedJobForApplicants}
+          onClose={() => setSelectedJobForApplicants(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+export default Jobs;

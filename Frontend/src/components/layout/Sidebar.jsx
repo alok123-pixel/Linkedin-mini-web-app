@@ -7,6 +7,7 @@ import {
   Newspaper,
   Bookmark,
   Sparkles,
+  FileText,
 } from "lucide-react";
 
 import { useAuth } from "../../context/AuthContext";
@@ -14,27 +15,52 @@ import { useAuth } from "../../context/AuthContext";
 function Sidebar() {
   const { user } = useAuth();
 
+  const profilePath =
+    user?.role === "candidate"
+      ? "/candidate/profile"
+      : user?.role === "company"
+        ? "/company/profile"
+        : null;
+
   const menuItems = [
     {
       name: "Feed",
       path: "/feed",
       icon: Newspaper,
     },
+    ...(profilePath
+      ? [
+          {
+            name: "Profile",
+            path: profilePath,
+            icon: UserRound,
+          },
+        ]
+      : []),
     {
       name: "My Network",
+      path: "/network",
       icon: Users,
-      comingSoon: true,
     },
     {
       name: "Jobs",
+      path: "/jobs",
       icon: BriefcaseBusiness,
-      comingSoon: true,
     },
     {
       name: "Saved Posts",
+      path: "/saved-posts",
       icon: Bookmark,
-      comingSoon: true,
     },
+    ...(user?.role === "candidate"
+      ? [
+          {
+            name: "Resume Builder",
+            path: "/resume-builder",
+            icon: FileText,
+          },
+        ]
+      : []),
   ];
 
   const userInitial = user?.name?.charAt(0)?.toUpperCase() || "U";

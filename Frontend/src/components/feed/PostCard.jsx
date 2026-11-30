@@ -11,15 +11,17 @@ import {
   X,
   UserRound,
   Check,
+  Bookmark,
 } from "lucide-react";
 
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
 
-function PostCard({ post, onPostUpdated, onPostDeleted }) {
+function PostCard({ post, onPostUpdated, onPostDeleted, onPostUnsaved }) {
   const { user } = useAuth();
 
   const [liked, setLiked] = useState(post.isLiked ?? false);
+  const [saved, setSaved] = useState(post.isSaved ?? false);
   const [likesCount, setLikesCount] = useState(post.likesCount ?? 0);
   const [commentsCount, setCommentsCount] = useState(
     post.commentsCount ?? 0
@@ -35,6 +37,7 @@ function PostCard({ post, onPostUpdated, onPostDeleted }) {
   const [editImage, setEditImage] = useState(post.image || "");
 
   const [likeLoading, setLikeLoading] = useState(false);
+  const [saveLoading, setSaveLoading] = useState(false);
   const [commentLoading, setCommentLoading] = useState(false);
   const [commentsLoading, setCommentsLoading] = useState(false);
   const [editLoading, setEditLoading] = useState(false);
@@ -50,12 +53,14 @@ function PostCard({ post, onPostUpdated, onPostDeleted }) {
   // Synchronize post data
   useEffect(() => {
     setLiked(post.isLiked ?? false);
+    setSaved(post.isSaved ?? false);
     setLikesCount(post.likesCount ?? 0);
     setCommentsCount(post.commentsCount ?? 0);
     setEditContent(post.content || "");
     setEditImage(post.image || "");
   }, [
     post.isLiked,
+    post.isSaved,
     post.likesCount,
     post.commentsCount,
     post.content,
@@ -242,6 +247,31 @@ function PostCard({ post, onPostUpdated, onPostDeleted }) {
     }
   };
 
+  // Save / Unsave post
+  const handleSaveToggle = async () => {
+    if (saveLoading) return;
+
+    try {
+      setSaveLoading(true);
+      setError("");
+
+      if (saved) {
+        await api.delete(`/posts/${post._id}/save`);
+        setSaved(false);
+        onPostUnsaved?.(post._id);
+      } else {
+        await api.post(`/posts/${post._id}/save`);
+        setSaved(true);
+      }
+    } catch (error) {
+      setError(
+        error.response?.data?.message || "Unable to update saved status."
+      );
+    } finally {
+      setSaveLoading(false);
+    }
+  };
+
   return (
     <article className="overflow-visible rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition-shadow duration-200 hover:shadow-md sm:p-6">
 
@@ -355,7 +385,7 @@ function PostCard({ post, onPostUpdated, onPostDeleted }) {
       )}
 
       {/* Post Actions */}
-      <div className="grid grid-cols-3 gap-2 border-b border-gray-100 py-2">
+      <div className="grid grid-cols-4 gap-2 border-b border-gray-100 py-2">
 
         <button
           onClick={handleLike}
@@ -367,7 +397,7 @@ function PostCard({ post, onPostUpdated, onPostDeleted }) {
           }`}
         >
           <ThumbsUp size={18} />
-          {liked ? "Liked" : "Like"}
+          <span className="hidden sm:inline">{liked ? "Liked" : "Like"}</span>
         </button>
 
         <button
@@ -375,7 +405,20 @@ function PostCard({ post, onPostUpdated, onPostDeleted }) {
           className="flex items-center justify-center gap-2 rounded-lg py-3 text-sm font-semibold text-gray-600 transition hover:bg-gray-50 hover:text-blue-600"
         >
           <MessageCircle size={18} />
-          Comment
+          <span className="hidden sm:inline">Comment</span>
+        </button>
+
+        <button
+          onClick={handleSaveToggle}
+          disabled={saveLoading}
+          className={`flex items-center justify-center gap-2 rounded-lg py-3 text-sm font-semibold transition disabled:opacity-50 ${
+            saved
+              ? "bg-blue-50 text-blue-600"
+              : "text-gray-600 hover:bg-gray-50 hover:text-blue-600"
+          }`}
+        >
+          <Bookmark size={18} className={saved ? "fill-blue-600" : ""} />
+          <span className="hidden sm:inline">{saved ? "Saved" : "Save"}</span>
         </button>
 
         <button
@@ -383,7 +426,7 @@ function PostCard({ post, onPostUpdated, onPostDeleted }) {
           className="flex items-center justify-center gap-2 rounded-lg py-3 text-sm font-semibold text-gray-600 transition hover:bg-gray-50 hover:text-blue-600"
         >
           <Share2 size={18} />
-          Share
+          <span className="hidden sm:inline">Share</span>
         </button>
 
       </div>

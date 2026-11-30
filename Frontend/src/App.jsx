@@ -3,7 +3,14 @@ import Login from './pages/auth/Login';
 import Register from './pages/auth/register';
 import ProtectedRoute from './routes/ProtectedRoutes';
 import Feed from './pages/feed/Feed';
-import CandidateProfile from './pages/candidate.jsx/candidateProfile';
+import CandidateProfile from './pages/candidate.jsx/CandidateProfile';
+import CompanyProfile from './pages/company/companyprofile';
+import Jobs from './pages/jobs/Jobs';
+import MyNetwork from './pages/network/MyNetwork';
+import SavedPosts from './pages/saved/SavedPosts';
+import ResumeDashboard from './pages/resume/ResumeDashboard';
+import ResumeBuilder from './pages/resume/ResumeBuilder';
+import PublicResume from './pages/resume/PublicResume';
 import {Toaster} from 'react-hot-toast'
 
 
@@ -16,11 +23,24 @@ function App() {
        {/* Public routes */}
        <Route path='/login' element={<Login/>} />
        <Route path='/register' element={<Register/>} />
+       <Route path='/resumes/:id' element={<PublicResume/>} />
 
        {/* Protected routes */}
        <Route element={<ProtectedRoute/>}>
          <Route path='/feed' element={<Feed/>} />
-          <Route path="/candidate/profile" element={<CandidateProfile />} />
+         <Route path='/jobs' element={<Jobs/>} />
+         <Route path='/network' element={<MyNetwork/>} />
+         <Route path='/saved-posts' element={<SavedPosts/>} />
+       </Route>
+
+       <Route element={<ProtectedRoute allowedRoles={["candidate"]} />}>
+         <Route path="/candidate/profile" element={<CandidateProfile />} />
+         <Route path="/resume-builder" element={<ResumeDashboard />} />
+         <Route path="/resume-builder/:id" element={<ResumeBuilder />} />
+       </Route>
+
+       <Route element={<ProtectedRoute allowedRoles={["company"]} />}>
+         <Route path="/company/profile" element={<CompanyProfile />} />
        </Route>
 
        {/* Default route */}

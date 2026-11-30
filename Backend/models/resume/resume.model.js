@@ -52,7 +52,11 @@ const resumeSchema = new mongoose.Schema(
             },
             website:{
                 type:String,
-                default:'   '
+                default:''
+            },
+            image:{
+                type:String,
+                default:''
             }
         },
         experience: [
@@ -64,7 +68,7 @@ const resumeSchema = new mongoose.Schema(
                     type:String,
                 },
                 start_date:{
-                    tyepe:String,
+                    type:String,
                 },
                 end_date:{
                     type:String,
@@ -81,6 +85,7 @@ const resumeSchema = new mongoose.Schema(
         project: [
             {
                 name:{type:String},
+                type:{type:String},
                 description:{type:String},
                 technologies:[{type:String}],
                 link:{type:String}
@@ -96,6 +101,9 @@ const resumeSchema = new mongoose.Schema(
                     type:String,
                 },
                 field:{
+                    type:String
+                },
+                graduation_date:{
                     type:String
                 },
                 graduation_year:{

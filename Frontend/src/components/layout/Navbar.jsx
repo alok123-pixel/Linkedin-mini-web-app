@@ -8,6 +8,9 @@ import {
   Search,
   LogOut,
   House,
+  BriefcaseBusiness,
+  Users,
+  FileText,
 } from "lucide-react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
@@ -26,8 +29,23 @@ const Navbar = () => {
     }
   };
 
+  const profilePath =
+    user?.role === "candidate"
+      ? "/candidate/profile"
+      : user?.role === "company"
+        ? "/company/profile"
+        : null;
+
   const navLinks = [
     { name: "Home", path: "/feed", icon: House },
+    { name: "Network", path: "/network", icon: Users },
+    { name: "Jobs", path: "/jobs", icon: BriefcaseBusiness },
+    ...(user?.role === "candidate"
+      ? [{ name: "Resume", path: "/resume-builder", icon: FileText }]
+      : []),
+    ...(profilePath
+      ? [{ name: "Profile", path: profilePath, icon: UserRound }]
+      : []),
   ];
 
   return (

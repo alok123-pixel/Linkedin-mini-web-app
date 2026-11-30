@@ -1,0 +1,279 @@
+import mongoose from "mongoose";
+import Application from "../models/application/application.model.js";
+import Job from "../models/job/job.model.js";
+import CompanyProfile from "../models/companyprofile.model.js";
+import CandidateProfile from "../models/candidateprofile.model.js";
+import Resume from "../models/resume/resume.model.js";
+
+const ALLOWED_APPLICATION_STATUSES = [
+  "pending",
+  "reviewed",
+  "shortlisted",
+  "rejected",
+  "accepted",
+];
+
+// APPLY TO A JOB (Candidate only)
+export const applyToJob = async (req, res, next) => {
+  try {
+    const { jobId } = req.params;
+    const { coverLetter, resume } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(jobId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid job ID",
+      });
+    }
+
+    const job = await Job.findById(jobId);
+
+    if (!job) {
+      return res.status(404).json({
+        success: false,
+        message: "Job not found",
+      });
+    }
+
+    if (job.status !== "active") {
+      return res.status(400).json({
+        success: false,
+        message: "This job is no longer accepting applications",
+      });
+    }
+
+    if (
+      job.applicationDeadline &&
+      new Date(job.applicationDeadline) < new Date()
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "The application deadline for this job has passed",
+      });
+    }
+
+    const existingApplication = await Application.findOne({
+      candidate: req.user._id,
+      job: jobId,
+    });
+
+    if (existingApplication) {
+      return res.status(409).json({
+        success: false,
+        message: "You have already applied to this job",
+      });
+    }
+
+    let validResumeId;
+    if (resume) {
+      if (!mongoose.Types.ObjectId.isValid(resume)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid resume ID",
+        });
+      }
+
+      const ownedResume = await Resume.findOne({
+        _id: resume,
+        candidate: req.user._id,
+      });
+
+      if (!ownedResume) {
+        return res.status(404).json({
+          success: false,
+          message: "Resume not found",
+        });
+      }
+      validResumeId = ownedResume._id;
+    }
+
+    const application = await Application.create({
+      candidate: req.user._id,
+      job: jobId,
+      coverLetter: coverLetter ? String(coverLetter).trim() : "",
+      ...(validResumeId ? { resume: validResumeId } : {}),
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: "Application submitted successfully",
+      application,
+    });
+  } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: "You have already applied to this job",
+      });
+    }
+    next(error);
+  }
+};
+
+// GET CANDIDATE'S OWN APPLICATIONS (Candidate only)
+export const getMyApplications = async (req, res, next) => {
+  try {
+    const applications = await Application.find({
+      candidate: req.user._id,
+    })
+      .populate({
+        path: "job",
+        select:
+          "title location employmentType salary status company applicationDeadline",
+        populate: {
+          path: "company",
+          select: "name email",
+        },
+      })
+      .sort({ appliedAt: -1 })
+      .lean();
+
+    const companyIds = [
+      ...new Set(
+        applications
+          .map((app) => app.job?.company?._id?.toString())
+          .filter(Boolean)
+      ),
+    ];
+
+    const companyProfiles = await CompanyProfile.find({
+      user: { $in: companyIds },
+    })
+      .select("user companyName logo industry location")
+      .lean();
+
+    const companyProfileMap = new Map(
+      companyProfiles.map((cp) => [cp.user.toString(), cp])
+    );
+
+    const enrichedApplications = applications.map((app) => ({
+      ...app,
+      companyProfile: app.job?.company?._id
+        ? companyProfileMap.get(app.job.company._id.toString()) || null
+        : null,
+    }));
+
+    return res.status(200).json({
+      success: true,
+      applications: enrichedApplications,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// GET APPLICATIONS FOR A SPECIFIC JOB (Owner company only)
+export const getJobApplications = async (req, res, next) => {
+  try {
+    const { jobId } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(jobId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid job ID",
+      });
+    }
+
+    const job = await Job.findById(jobId);
+
+    if (!job) {
+      return res.status(404).json({
+        success: false,
+        message: "Job not found",
+      });
+    }
+
+    if (job.company.toString() !== req.user._id.toString()) {
+      return res.status(403).json({
+        success: false,
+        message: "You can only view applications for your own jobs",
+      });
+    }
+
+    const applications = await Application.find({ job: jobId })
+      .populate("candidate", "name email role")
+      .populate("resume", "title template")
+      .sort({ appliedAt: -1 })
+      .lean();
+
+    const candidateIds = applications
+      .map((app) => app.candidate?._id?.toString())
+      .filter(Boolean);
+
+    const candidateProfiles = await CandidateProfile.find({
+      user: { $in: candidateIds },
+    })
+      .select("user headline location profileImage skills education experience")
+      .lean();
+
+    const candidateProfileMap = new Map(
+      candidateProfiles.map((cp) => [cp.user.toString(), cp])
+    );
+
+    const enrichedApplications = applications.map((app) => ({
+      ...app,
+      candidateProfile: app.candidate?._id
+        ? candidateProfileMap.get(app.candidate._id.toString()) || null
+        : null,
+    }));
+
+    return res.status(200).json({
+      success: true,
+      applications: enrichedApplications,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// UPDATE APPLICATION STATUS (Owner company only)
+export const updateApplicationStatus = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { status } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid application ID",
+      });
+    }
+
+    if (!ALLOWED_APPLICATION_STATUSES.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid application status",
+      });
+    }
+
+    const application = await Application.findById(id).populate("job");
+
+    if (!application) {
+      return res.status(404).json({
+        success: false,
+        message: "Application not found",
+      });
+    }
+
+    if (
+      !application.job ||
+      application.job.company.toString() !== req.user._id.toString()
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "You can only update applications for your own jobs",
+      });
+    }
+
+    application.status = status;
+    await application.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Application status updated",
+      application,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
