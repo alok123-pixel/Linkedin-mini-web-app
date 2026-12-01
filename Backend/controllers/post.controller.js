@@ -1,11 +1,13 @@
 
 import Post from "../models/post.model.js";
 import { enrichPostsWithEngagement } from "../utils/postEnrichment.js";
+import { uploadBufferToImageKit } from "../utils/imageUpload.js";
 
 // CREATE POST
 export const createPost = async (req, res, next) => {
   try {
-    const { content, image } = req.body;
+    const { content } = req.body;
+    let imageUrl = req.body.image;
 
     if (!content || !content.trim()) {
       return res.status(400).json({
@@ -14,10 +16,15 @@ export const createPost = async (req, res, next) => {
       });
     }
 
+    if (req.file) {
+      const uploaded = await uploadBufferToImageKit(req.file, "/brighter/posts");
+      imageUrl = uploaded.url;
+    }
+
     const post = await Post.create({
       author: req.user._id,
       content: content.trim(),
-      image,
+      image: imageUrl,
     });
 
     await post.populate("author", "name email role");
@@ -121,7 +128,10 @@ export const updatePost = async (req, res, next) => {
       post.content = content.trim();
     }
 
-    if (image !== undefined) {
+    if (req.file) {
+      const uploaded = await uploadBufferToImageKit(req.file, "/brighter/posts");
+      post.image = uploaded.url;
+    } else if (image !== undefined) {
       post.image = image;
     }
 

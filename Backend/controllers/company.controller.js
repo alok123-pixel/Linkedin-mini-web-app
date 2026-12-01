@@ -153,7 +153,7 @@ export const updateCompanyProfile = async (req, res, next) => {
       { user: req.user._id },
       { $set: updates },
       {
-        new: true,
+        returnDocument: "after",
         runValidators: true,
       }
     );

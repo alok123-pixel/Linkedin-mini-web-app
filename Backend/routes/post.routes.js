@@ -1,6 +1,7 @@
 import express from 'express';
 import { createPost,getAllPosts,updatePost,deletePost} from '../controllers/post.controller.js';
 import { protect,authorize } from '../middlewares/auth.middleware.js';
+import { handleImageUpload } from '../config/multer.js';
 
 const router = express.Router();
 
@@ -11,11 +12,11 @@ router.get('/',protect,getAllPosts);
 
 // creat post
 
-router.post('/',protect,authorize('candidate','company'),createPost);
+router.post('/',protect,authorize('candidate','company'),handleImageUpload(5, 'image'),createPost);
 
 
 // update own post
-router.put('/:id',protect,authorize('candidate', 'company'), updatePost);
+router.put('/:id',protect,authorize('candidate', 'company'),handleImageUpload(5, 'image'), updatePost);
 
 
 // Delete own post

@@ -1,14 +1,16 @@
 
 import { useState } from "react";
-import { Image, Send, X, UserRound } from "lucide-react";
+import { Send } from "lucide-react";
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
+import ImageUploadField from "../ImageUploadField";
 
 function PostComposer({ onPostCreated }) {
   const { user } = useAuth();
 
   const [content, setContent] = useState("");
   const [image, setImage] = useState("");
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -88,56 +90,16 @@ function PostComposer({ onPostCreated }) {
           {content.length}/3000
         </div>
 
-        {/* Image URL */}
+        {/* Image Upload or URL */}
         <div className="mt-4">
-
-          <label className="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-700">
-            <Image size={18} className="text-blue-600" />
-            Add an image
-            <span className="font-normal text-gray-400">
-              (Optional)
-            </span>
-          </label>
-
-          <div className="flex items-center gap-2 rounded-xl border border-gray-200 px-3 transition focus-within:border-blue-400 focus-within:ring-4 focus-within:ring-blue-50">
-
-            <Image size={17} className="shrink-0 text-gray-400" />
-
-            <input
-              type="url"
-              value={image}
-              onChange={(e) => setImage(e.target.value)}
-              placeholder="Paste an image URL..."
-              className="w-full bg-transparent py-3 text-sm text-gray-700 outline-none placeholder:text-gray-400"
-            />
-
-            {image && (
-              <button
-                type="button"
-                onClick={() => setImage("")}
-                className="rounded-full p-1 text-gray-400 hover:bg-gray-100 hover:text-red-500"
-                aria-label="Remove image URL"
-              >
-                <X size={17} />
-              </button>
-            )}
-
-          </div>
-
-          {/* Image Preview */}
-          {image && (
-            <div className="relative mt-3 overflow-hidden rounded-xl border border-gray-200">
-              <img
-                src={image}
-                alt="Post preview"
-                className="max-h-64 w-full object-cover"
-                onError={(e) => {
-                  e.currentTarget.style.display = "none";
-                }}
-              />
-            </div>
-          )}
-
+          <ImageUploadField
+            label="Add an image (Optional)"
+            value={image}
+            onChange={setImage}
+            onUploadingChange={setUploadingImage}
+            kind="post"
+            placeholder="Paste an image URL or upload..."
+          />
         </div>
 
         {/* Error Message */}
@@ -156,7 +118,7 @@ function PostComposer({ onPostCreated }) {
 
           <button
             type="submit"
-            disabled={loading || !content.trim()}
+            disabled={loading || uploadingImage || !content.trim()}
             className="flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Send size={16} />

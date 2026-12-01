@@ -14,6 +14,7 @@ import {
 import Navbar from "../../components/layout/Navbar";
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
+import pdfToText from "react-pdftotext";
 
 const CARD_COLORS = [
   "#9333EA",
@@ -108,9 +109,44 @@ function ResumeDashboard() {
     try {
       setSubmitting(true);
 
-      let parsedData = {};
       const lowerName = selectedFile.name.toLowerCase();
+      const fallbackTitle = selectedFile.name.replace(/\.[^/.]+$/, "");
+      const resolvedTitle =
+        title.trim() || fallbackTitle || "Uploaded Resume";
 
+      if (lowerName.endsWith(".pdf") || lowerName.endsWith(".txt")) {
+        const resumeText = lowerName.endsWith(".pdf")
+          ? await pdfToText(selectedFile)
+          : await selectedFile.text();
+
+        if (!resumeText || !resumeText.trim()) {
+          toast.error("Could not extract readable text from this file.");
+          return;
+        }
+
+        const response = await toast.promise(
+          api.post("/ai/upload-resume", {
+            title: resolvedTitle,
+            resumeText,
+          }),
+          {
+            loading: "Extracting resume details with AI...",
+            success: "Resume extracted and saved!",
+            error: (error) =>
+              error.response?.data?.message ||
+              "Unable to extract resume data.",
+          }
+        );
+
+        const resumeId = response.data.resumeId || response.data.resume?._id;
+        setShowUploadModal(false);
+        setTitle("");
+        setSelectedFile(null);
+        navigate(`/resume-builder/${resumeId}`);
+        return;
+      }
+
+      let parsedData = {};
       if (lowerName.endsWith(".json")) {
         try {
           const text = await selectedFile.text();
@@ -126,22 +162,11 @@ function ResumeDashboard() {
         } catch {
           // Fall back to empty template with title
         }
-      } else if (lowerName.endsWith(".txt")) {
-        const text = await selectedFile.text();
-        parsedData = {
-          professional_summary: text.slice(0, 1500),
-        };
       }
 
-      const fallbackTitle = selectedFile.name.replace(/\.[^/.]+$/, "");
       const response = await toast.promise(
         api.post("/resumes", {
-          title: title.trim() || fallbackTitle || "Uploaded Resume",
-          personal_info: {
-            full_name: user?.name || "",
-            email: user?.email || "",
-            ...(parsedData.personal_info || {}),
-          },
+          title: resolvedTitle,
           ...parsedData,
         }),
         {
@@ -419,9 +444,10 @@ function ResumeDashboard() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full rounded-lg bg-purple-600 py-2 text-sm font-semibold text-white transition-colors hover:bg-purple-700 disabled:opacity-50"
+                className="flex w-full items-center justify-center gap-2 rounded-lg bg-purple-600 py-2 text-sm font-semibold text-white transition-colors hover:bg-purple-700 disabled:opacity-50"
               >
-                {submitting ? "Uploading..." : "Upload Resume"}
+                {submitting && <Loader2 className="size-4 animate-spin" />}
+                {submitting ? "Extracting & Uploading..." : "Upload Resume"}
               </button>
 
               <button

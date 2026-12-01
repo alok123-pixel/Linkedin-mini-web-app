@@ -1,5 +1,5 @@
 import express from 'express'
-import 'dotenv/config'
+import './config/env.js'
 import cors from 'cors'
 import connectDB from './config/db.js'
 import authRoutes from './routes/auth.routes.js'
@@ -14,6 +14,8 @@ import applicationRoutes from './routes/application.routes.js'
 import savedPostRoutes from './routes/savedPost.routes.js'
 import networkRoutes from './routes/network.routes.js'
 import resumeRoutes from './routes/resume.routes.js'
+import uploadRoutes from './routes/upload.routes.js'
+import aiRoutes from './routes/ai.routes.js'
 const app = express();
 const PORT = process.env.PORT || 3000;
 
@@ -42,6 +44,8 @@ app.use('/api/jobs', jobRoutes);
 app.use('/api/applications', applicationRoutes);
 app.use('/api/network', networkRoutes);
 app.use('/api/resumes', resumeRoutes);
+app.use('/api/upload', uploadRoutes);
+app.use('/api/ai', aiRoutes);
 
 
 app.listen(PORT,()=>{

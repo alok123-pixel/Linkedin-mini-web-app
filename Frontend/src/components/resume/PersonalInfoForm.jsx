@@ -1,6 +1,9 @@
+import { useState } from "react";
+import toast from "react-hot-toast";
 import {
   BriefcaseBusiness,
   Globe,
+  Loader2,
   Mail,
   MapPin,
   Phone,
@@ -8,6 +11,7 @@ import {
   User,
 } from "lucide-react";
 import LinkedinIcon from "./LinkedinIcon";
+import { uploadImageFile } from "../../services/uploadImage";
 
 const FIELDS = [
   {
@@ -65,37 +69,33 @@ const FIELDS = [
 ];
 
 const PersonalInfoForm = ({ data = {}, onChange }) => {
+  const [uploading, setUploading] = useState(false);
+
   const handleChange = (field, value) => {
     onChange({ ...data, [field]: value });
   };
 
-  const handleImageUpload = (e) => {
+  const handleImageUpload = async (e) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result !== "string") return;
-
-      const img = new Image();
-      img.onload = () => {
-        const maxSide = 400;
-        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
-
-        const ctx = canvas.getContext("2d");
-        if (ctx) {
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          handleChange("image", canvas.toDataURL("image/jpeg", 0.85));
-        } else {
-          handleChange("image", reader.result);
-        }
-      };
-      img.src = reader.result;
-    };
-    reader.readAsDataURL(file);
+    try {
+      setUploading(true);
+      const url = await toast.promise(uploadImageFile(file, "profile"), {
+        loading: "Uploading image...",
+        success: "Image uploaded!",
+        error: (err) =>
+          err.response?.data?.message ||
+          err.message ||
+          "Unable to upload image.",
+      });
+      handleChange("image", url);
+    } catch (error) {
+      console.error("Resume image upload error:", error);
+    } finally {
+      setUploading(false);
+    }
   };
 
   return (
@@ -109,7 +109,7 @@ const PersonalInfoForm = ({ data = {}, onChange }) => {
         </p>
       </div>
 
-      {/* Upload / Change user image */}
+      {/* Upload / Change user image (ImageKit, max 2MB) */}
       <div className="flex items-center gap-4">
         {data.image ? (
           <img
@@ -127,17 +127,35 @@ const PersonalInfoForm = ({ data = {}, onChange }) => {
           </div>
         )}
 
-        <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-medium text-white shadow-xs transition hover:bg-indigo-700">
-          <Upload className="size-3.5" />
-          <span>{data.image ? "Change user image" : "Upload user image"}</span>
+        <div>
+          <label
+            className={`inline-flex cursor-pointer items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-medium text-white shadow-xs transition hover:bg-indigo-700 ${
+              uploading ? "pointer-events-none opacity-60" : ""
+            }`}
+          >
+            {uploading ? (
+              <Loader2 className="size-3.5 animate-spin" />
+            ) : (
+              <Upload className="size-3.5" />
+            )}
+            <span>
+              {uploading
+                ? "Uploading..."
+                : data.image
+                  ? "Change user image"
+                  : "Upload user image"}
+            </span>
 
-          <input
-            type="file"
-            accept="image/*"
-            onChange={handleImageUpload}
-            className="hidden"
-          />
-        </label>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              onChange={handleImageUpload}
+              disabled={uploading}
+              className="hidden"
+            />
+          </label>
+          <p className="mt-1 text-[11px] text-gray-400">Max size: 2MB</p>
+        </div>
       </div>
 
       {/* Input fields */}

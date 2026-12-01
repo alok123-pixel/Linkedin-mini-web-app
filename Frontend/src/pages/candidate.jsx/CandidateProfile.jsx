@@ -18,6 +18,7 @@ import {
 import Navbar from "../../components/layout/Navbar";
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
+import ImageUploadField from "../../components/ImageUploadField";
 
 function CandidateProfile() {
   const { user } = useAuth();
@@ -649,20 +650,19 @@ function CandidateProfile() {
                 />
               </div>
 
-              <div>
-                <label className="mb-2 block text-sm font-semibold text-gray-700">
-                  Profile Image URL
-                </label>
-
-                <input
-                  type="url"
-                  name="profileImage"
-                  value={formData.profileImage}
-                  onChange={handleChange}
-                  placeholder="Paste your profile image URL"
-                  className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-50"
-                />
-              </div>
+              <ImageUploadField
+                label="Profile Image"
+                value={formData.profileImage}
+                onChange={(url) =>
+                  setFormData((previous) => ({
+                    ...previous,
+                    profileImage: url,
+                  }))
+                }
+                kind="profile"
+                placeholder="Paste your profile image URL or upload"
+                showPreview={false}
+              />
 
               <div>
                 <label className="mb-2 block text-sm font-semibold text-gray-700">

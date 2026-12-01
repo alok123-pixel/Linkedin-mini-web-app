@@ -27,7 +27,7 @@ export const savePost = async (req, res, next) => {
     await SavedPost.findOneAndUpdate(
       { user: req.user._id, post: id },
       { user: req.user._id, post: id },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: "after" }
     );
 
     return res.status(200).json({

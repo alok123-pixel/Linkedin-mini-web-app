@@ -16,6 +16,7 @@ import {
 
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
+import ImageUploadField from "../ImageUploadField";
 
 function PostCard({ post, onPostUpdated, onPostDeleted, onPostUnsaved }) {
   const { user } = useAuth();
@@ -560,17 +561,16 @@ function PostCard({ post, onPostUpdated, onPostDeleted, onPostUnsaved }) {
                 {editContent.length}/3000
               </div>
 
-              <label className="mb-2 mt-4 block text-sm font-semibold text-gray-700">
-                Image URL (Optional)
-              </label>
-
-              <input
-                type="url"
-                value={editImage}
-                onChange={(e) => setEditImage(e.target.value)}
-                className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none transition focus:border-blue-400 focus:ring-4 focus:ring-blue-50"
-                placeholder="Enter image URL"
-              />
+              <div className="mt-4">
+                <ImageUploadField
+                  label="Image (Optional)"
+                  value={editImage}
+                  onChange={setEditImage}
+                  kind="post"
+                  placeholder="Enter image URL or upload..."
+                  showPreview={false}
+                />
+              </div>
 
               <div className="mt-6 flex justify-end gap-3">
                 <button

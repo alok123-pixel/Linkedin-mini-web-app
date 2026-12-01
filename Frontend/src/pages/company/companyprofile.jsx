@@ -15,6 +15,7 @@ import {
 import Navbar from "../../components/layout/Navbar";
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
+import ImageUploadField from "../../components/ImageUploadField";
 
 const EMPLOYEE_COUNT_OPTIONS = [
   "1-10",
@@ -339,20 +340,19 @@ function CompanyProfile() {
                 </div>
               </div>
 
-              <div>
-                <label className="mb-2 block text-sm font-semibold text-gray-700">
-                  Company Logo URL
-                </label>
-
-                <input
-                  type="url"
-                  name="logo"
-                  value={formData.logo}
-                  onChange={handleChange}
-                  placeholder="Paste your company logo image URL"
-                  className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-50"
-                />
-              </div>
+              <ImageUploadField
+                label="Company Logo"
+                value={formData.logo}
+                onChange={(url) =>
+                  setFormData((previous) => ({
+                    ...previous,
+                    logo: url,
+                  }))
+                }
+                kind="profile"
+                placeholder="Paste your company logo URL or upload"
+                showPreview={false}
+              />
 
               <div>
                 <label className="mb-2 block text-sm font-semibold text-gray-700">
