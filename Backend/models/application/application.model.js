@@ -19,6 +19,18 @@ const applicationSchema = new mongoose.Schema(
       ref: "Resume"
     },
 
+    resumeUrl: {
+      type: String,
+      trim: true,
+      default: ""
+    },
+
+    resumeFileName: {
+      type: String,
+      trim: true,
+      default: ""
+    },
+
     coverLetter: {
       type: String,
       trim: true,

@@ -5,10 +5,4 @@ const imagekit = new ImageKit({
 });
 
 
-// const response = await client.files.upload({
-//   file: fs.createReadStream('path/to/file'),
-//   fileName: 'file-name.jpg',
-// });
-
-
 export default imagekit;

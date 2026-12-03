@@ -8,12 +8,16 @@ import {
   Bookmark,
   Sparkles,
   FileText,
+  Bell,
+  ShieldCheck,
 } from "lucide-react";
 
 import { useAuth } from "../../context/AuthContext";
+import { useNotifications } from "../../context/notificationContextObject";
 
 function Sidebar() {
   const { user } = useAuth();
+  const { unreadCount } = useNotifications() || {};
 
   const profilePath =
     user?.role === "candidate"
@@ -52,12 +56,27 @@ function Sidebar() {
       path: "/saved-posts",
       icon: Bookmark,
     },
+    {
+      name: "Notifications",
+      path: "/notifications",
+      icon: Bell,
+      badge: unreadCount > 0 ? unreadCount : 0,
+    },
     ...(user?.role === "candidate"
       ? [
           {
             name: "Resume Builder",
             path: "/resume-builder",
             icon: FileText,
+          },
+        ]
+      : []),
+    ...(user?.role === "admin"
+      ? [
+          {
+            name: "Admin Dashboard",
+            path: "/admin",
+            icon: ShieldCheck,
           },
         ]
       : []),
@@ -147,15 +166,22 @@ function Sidebar() {
                 to={item.path}
                 end
                 className={({ isActive }) =>
-                  `group flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold transition-all duration-200 ${
+                  `group flex items-center justify-between rounded-xl px-3 py-3 text-sm font-semibold transition-all duration-200 ${
                     isActive
                       ? "bg-blue-50 text-blue-700"
                       : "text-gray-600 hover:bg-gray-50 hover:text-blue-600"
                   }`
                 }
               >
-                <Icon size={19} />
-                {item.name}
+                <span className="flex items-center gap-3">
+                  <Icon size={19} />
+                  {item.name}
+                </span>
+                {item.badge > 0 && (
+                  <span className="rounded-full bg-red-500 px-2 py-0.5 text-[11px] font-bold text-white">
+                    {item.badge > 99 ? "99+" : item.badge}
+                  </span>
+                )}
               </NavLink>
             );
           })}

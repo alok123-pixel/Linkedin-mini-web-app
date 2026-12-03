@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { Loader2, Mail, MapPin, UserRound, X } from "lucide-react";
+import { ExternalLink, FileText, Loader2, Mail, MapPin, UserRound, X } from "lucide-react";
 import api from "../../services/api";
 
 const STATUS_OPTIONS = [
@@ -186,17 +186,23 @@ function ApplicantsModal({ job, onClose }) {
                   </p>
                 )}
 
-                {app.resume?._id && (
-                  <p className="mt-2">
+                {(app.resumeUrl || app.resume?._id) && (
+                  <div className="mt-3">
                     <a
-                      href={`/resumes/${app.resume._id}`}
+                      href={app.resumeUrl || `/resumes/${app.resume._id}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-xs font-semibold text-blue-600 hover:underline"
+                      className="inline-flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-1.5 text-xs font-semibold text-blue-700 transition hover:bg-blue-100"
                     >
-                      View Attached Resume ({app.resume.title || "Resume"})
+                      <FileText size={14} />
+                      <span>
+                        {app.resumeFileName ||
+                          app.resume?.title ||
+                          "View Attached Resume"}
+                      </span>
+                      <ExternalLink size={12} />
                     </a>
-                  </p>
+                  </div>
                 )}
 
                 <p className="mt-2 text-[11px] text-gray-400">

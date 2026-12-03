@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
-import { BriefcaseBusiness, Loader2, Plus, Search } from "lucide-react";
+import { BriefcaseBusiness, ExternalLink, FileText, Loader2, Plus, Search } from "lucide-react";
 
 import Navbar from "../../components/layout/Navbar";
 import Sidebar from "../../components/layout/Sidebar";
@@ -23,6 +24,8 @@ function Jobs() {
   const { user } = useAuth();
   const isCompany = user?.role === "company";
   const isCandidate = user?.role === "candidate";
+  const [searchParams] = useSearchParams();
+  const urlSearch = searchParams.get("search") || "";
 
   const [activeTab, setActiveTab] = useState(
     isCompany ? "my-jobs" : "browse"
@@ -33,8 +36,17 @@ function Jobs() {
   const [myApplications, setMyApplications] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(urlSearch);
   const [employmentType, setEmploymentType] = useState("");
+
+  useEffect(() => {
+    if (urlSearch) {
+      Promise.resolve().then(() => {
+        setSearch(urlSearch);
+        setActiveTab("browse");
+      });
+    }
+  }, [urlSearch]);
 
   // Modals
   const [showJobForm, setShowJobForm] = useState(false);
@@ -369,6 +381,23 @@ function Jobs() {
                       <p className="mt-3 rounded-xl bg-gray-50 p-3 text-xs text-gray-600">
                         {app.coverLetter}
                       </p>
+                    )}
+
+                    {(app.resumeUrl || app.resume) && (
+                      <div className="mt-3">
+                        <a
+                          href={app.resumeUrl || `/resumes/${app.resume}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50/60 px-3 py-1.5 text-xs font-semibold text-blue-700 transition hover:bg-blue-100"
+                        >
+                          <FileText size={13} />
+                          <span>
+                            {app.resumeFileName || "View Submitted Resume"}
+                          </span>
+                          <ExternalLink size={12} />
+                        </a>
+                      </div>
                     )}
 
                     <p className="mt-3 text-xs text-gray-400">

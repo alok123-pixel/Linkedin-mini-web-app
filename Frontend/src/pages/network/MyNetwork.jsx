@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import {
   Building2,
@@ -56,14 +57,23 @@ function PersonAvatar({ person }) {
 }
 
 function MyNetwork() {
+  const [searchParams] = useSearchParams();
+  const urlSearch = searchParams.get("search") || "";
+
   const [activeTab, setActiveTab] = useState("discover");
   const [people, setPeople] = useState([]);
   const [connections, setConnections] = useState([]);
   const [incoming, setIncoming] = useState([]);
   const [outgoing, setOutgoing] = useState([]);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(urlSearch);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState(null);
+
+  useEffect(() => {
+    if (urlSearch) {
+      Promise.resolve().then(() => setSearch(urlSearch));
+    }
+  }, [urlSearch]);
 
   const refreshAll = useCallback(async () => {
     const params = search.trim() ? { search: search.trim() } : {};

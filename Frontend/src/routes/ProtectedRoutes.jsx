@@ -16,7 +16,8 @@ const ProtectedRoute = ({allowedRoles}) =>{
 
     //redirecting the unauthenticated user
     if(!user){
-        return <Navigate to='/login' />
+        const loginPath = allowedRoles?.includes("admin") ? '/admin/login' : '/login';
+        return <Navigate to={loginPath} replace />
     }
 
     // check user role

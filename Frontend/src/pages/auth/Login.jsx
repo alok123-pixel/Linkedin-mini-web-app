@@ -135,6 +135,17 @@ function Login() {
           </Link>
         </p>
 
+        {/* Admin Portal Link */}
+        <p className="mt-3 text-center text-xs text-gray-500">
+          Platform Administrator?{" "}
+          <Link
+            to="/admin/login"
+            className="font-semibold text-indigo-600 hover:underline"
+          >
+            Sign in to Admin Portal
+          </Link>
+        </p>
+
       </div>
     </div>
   );

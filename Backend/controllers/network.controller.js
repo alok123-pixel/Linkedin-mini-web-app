@@ -3,6 +3,7 @@ import User from "../models/user.model.js";
 import Connection from "../models/connection.model.js";
 import CandidateProfile from "../models/candidateprofile.model.js";
 import CompanyProfile from "../models/companyprofile.model.js";
+import { createNotification } from "../utils/createNotification.js";
 
 async function loadProfilesMap(users) {
   const candidateIds = users
@@ -263,6 +264,16 @@ export const sendConnectionRequest = async (req, res, next) => {
       existing.status = "pending";
       await existing.save();
 
+      await createNotification({
+        recipient: userId,
+        actor: req.user._id,
+        type: "connection_request",
+        message: `${req.user.name} sent you a connection request`,
+        link: "/network",
+        entityType: "connection",
+        entityId: existing._id,
+      });
+
       return res.status(201).json({
         success: true,
         message: "Connection request sent",
@@ -274,6 +285,16 @@ export const sendConnectionRequest = async (req, res, next) => {
       requester: req.user._id,
       recipient: userId,
       status: "pending",
+    });
+
+    await createNotification({
+      recipient: userId,
+      actor: req.user._id,
+      type: "connection_request",
+      message: `${req.user.name} sent you a connection request`,
+      link: "/network",
+      entityType: "connection",
+      entityId: connection._id,
     });
 
     return res.status(201).json({
@@ -331,6 +352,18 @@ export const respondToRequest = async (req, res, next) => {
 
     connection.status = action;
     await connection.save();
+
+    if (action === "accepted") {
+      await createNotification({
+        recipient: connection.requester,
+        actor: req.user._id,
+        type: "connection_accepted",
+        message: `${req.user.name} accepted your connection request`,
+        link: "/network",
+        entityType: "connection",
+        entityId: connection._id,
+      });
+    }
 
     return res.status(200).json({
       success: true,

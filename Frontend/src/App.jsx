@@ -12,6 +12,10 @@ import ResumeDashboard from './pages/resume/ResumeDashboard';
 import ResumeBuilder from './pages/resume/ResumeBuilder';
 import PublicResume from './pages/resume/PublicResume';
 import Landing from './pages/Landing';
+import Notifications from './pages/notifications/Notifications';
+import SearchResults from './pages/search/SearchResults';
+import AdminDashboard from './pages/admin/AdminDashboard';
+import AdminLogin from './pages/admin/AdminLogin';
 import {Toaster} from 'react-hot-toast'
 
 
@@ -23,6 +27,7 @@ function App() {
      <Routes>
        {/* Public routes */}
        <Route path='/login' element={<Login/>} />
+       <Route path='/admin/login' element={<AdminLogin/>} />
        <Route path='/register' element={<Register/>} />
        <Route path='/resumes/:id' element={<PublicResume/>} />
 
@@ -32,6 +37,8 @@ function App() {
          <Route path='/jobs' element={<Jobs/>} />
          <Route path='/network' element={<MyNetwork/>} />
          <Route path='/saved-posts' element={<SavedPosts/>} />
+         <Route path='/notifications' element={<Notifications/>} />
+         <Route path='/search' element={<SearchResults/>} />
        </Route>
 
        <Route element={<ProtectedRoute allowedRoles={["candidate"]} />}>
@@ -42,6 +49,10 @@ function App() {
 
        <Route element={<ProtectedRoute allowedRoles={["company"]} />}>
          <Route path="/company/profile" element={<CompanyProfile />} />
+       </Route>
+
+       <Route element={<ProtectedRoute allowedRoles={["admin"]} />}>
+         <Route path="/admin" element={<AdminDashboard />} />
        </Route>
 
        {/* Default route */}

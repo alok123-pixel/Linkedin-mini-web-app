@@ -6,10 +6,10 @@ import imagekit from "../config/imagekit.js";
  */
 export async function uploadBufferToImageKit(file, folder = "/brighter") {
   if (!file || !file.buffer) {
-    throw new Error("No image file buffer provided");
+    throw new Error("No file buffer provided");
   }
 
-  const sanitizedName = (file.originalname || "image.jpg").replace(
+  const sanitizedName = (file.originalname || "file").replace(
     /[^a-zA-Z0-9._-]/g,
     "_"
   );

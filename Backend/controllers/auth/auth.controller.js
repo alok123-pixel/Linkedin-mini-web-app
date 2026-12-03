@@ -121,8 +121,13 @@ export const register = async (req, res, next) => {
   }
 };
 
-// LOGIN
-export const login = async (req, res, next) => {
+// Shared credential verification helper with role enforcement
+const authenticateUser = async (
+  req,
+  res,
+  next,
+  { allowedRoles, roleErrorMessage }
+) => {
   try {
     const { email, password } = req.body;
 
@@ -163,6 +168,13 @@ export const login = async (req, res, next) => {
       });
     }
 
+    if (allowedRoles && !allowedRoles.includes(user.role)) {
+      return res.status(403).json({
+        success: false,
+        message: roleErrorMessage,
+      });
+    }
+
     const { accessToken, refreshToken } = generateTokens(user);
 
     user.refreshTokenHash = hashToken(refreshToken);
@@ -184,6 +196,20 @@ export const login = async (req, res, next) => {
     next(error);
   }
 };
+
+// LOGIN (Candidate / Company)
+export const login = (req, res, next) =>
+  authenticateUser(req, res, next, {
+    allowedRoles: ["candidate", "company"],
+    roleErrorMessage: "Admins must sign in via the Admin Portal",
+  });
+
+// ADMIN LOGIN (Admin only)
+export const adminLogin = (req, res, next) =>
+  authenticateUser(req, res, next, {
+    allowedRoles: ["admin"],
+    roleErrorMessage: "Access denied. Admin privileges required.",
+  });
 
 // GET CURRENT USER
 export const getCurrentUser = (req, res) => {

@@ -3,19 +3,19 @@ import { useState } from "react";
 import {
   Menu,
   X,
-  Bell,
   UserRound,
-  Search,
   LogOut,
   House,
   BriefcaseBusiness,
   Users,
   FileText,
+  ShieldCheck,
 } from "lucide-react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import brighterLogo from "../../assets/brighter-logo.png";
-import Landing from "../../pages/Landing";
+import NotificationBell from "../notifications/NotificationBell";
+import NavbarSearch from "../search/NavbarSearch";
 
 const Navbar = () => {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -23,9 +23,10 @@ const Navbar = () => {
   const navigate = useNavigate();
 
   const handleLogout = async () => {
+    const isAdmin = user?.role === "admin";
     try {
       await logout();
-      navigate("/login");
+      navigate(isAdmin ? "/admin/login" : "/login");
     } catch (error) {
       console.error("Logout failed:", error);
     }
@@ -44,6 +45,9 @@ const Navbar = () => {
     { name: "Jobs", path: "/jobs", icon: BriefcaseBusiness },
     ...(user?.role === "candidate"
       ? [{ name: "Resume", path: "/resume-builder", icon: FileText }]
+      : []),
+    ...(user?.role === "admin"
+      ? [{ name: "Admin", path: "/admin", icon: ShieldCheck }]
       : []),
     ...(profilePath
       ? [{ name: "Profile", path: profilePath, icon: UserRound }]
@@ -65,14 +69,7 @@ const Navbar = () => {
           </Link>
 
           {/* Desktop Search */}
-          <div className="hidden w-52 items-center gap-2.5 rounded-lg bg-gray-100 px-3.5 py-2 lg:flex xl:w-60">
-            <Search size={17} className="shrink-0 text-gray-500" />
-            <input
-              type="text"
-              placeholder="Search professionals..."
-              className="w-full bg-transparent text-sm text-gray-700 outline-none placeholder:text-gray-500"
-            />
-          </div>
+          <NavbarSearch variant="desktop" />
         </div>
 
         {/* Desktop Navigation */}
@@ -98,13 +95,7 @@ const Navbar = () => {
         {/* Right Actions */}
         <div className="flex shrink-0 items-center gap-3 lg:gap-4">
 
-          <button
-            type="button"
-            aria-label="Notifications"
-            className="relative flex h-9 w-9 items-center justify-center rounded-full text-gray-600 transition hover:bg-gray-100"
-          >
-            <Bell size={19} />
-          </button>
+          <NotificationBell />
 
           <div className="hidden items-center gap-2.5 border-l border-gray-200 pl-3 sm:flex lg:pl-4">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-100 font-semibold text-blue-600">
@@ -143,14 +134,10 @@ const Navbar = () => {
       {/* Mobile Navigation */}
       {menuOpen && (
         <div className="border-t border-gray-100 bg-white p-4 shadow-lg md:hidden">
-          <div className="mb-4 flex items-center gap-3 rounded-lg bg-gray-100 px-3 py-2.5">
-            <Search size={18} className="text-gray-500" />
-            <input
-              type="text"
-              placeholder="Search professionals..."
-              className="w-full bg-transparent text-sm outline-none"
-            />
-          </div>
+          <NavbarSearch
+            variant="mobile"
+            onNavigate={() => setMenuOpen(false)}
+          />
 
           {navLinks.map((link) => (
             <NavLink

@@ -1,12 +1,12 @@
 import { uploadBufferToImageKit } from "../utils/imageUpload.js";
 
-function createUploadHandler(folder) {
+function createUploadHandler(folder, emptyMessage = "Please select a file to upload", successMessage = "File uploaded successfully") {
   return async (req, res, next) => {
     try {
       if (!req.file) {
         return res.status(400).json({
           success: false,
-          message: "Please select an image file to upload",
+          message: emptyMessage,
         });
       }
 
@@ -14,9 +14,10 @@ function createUploadHandler(folder) {
 
       return res.status(200).json({
         success: true,
-        message: "Image uploaded successfully",
+        message: successMessage,
         url: uploaded.url,
         fileId: uploaded.fileId,
+        fileName: req.file.originalname,
       });
     } catch (error) {
       next(error);
@@ -25,8 +26,19 @@ function createUploadHandler(folder) {
 }
 
 export const uploadProfileImageController = createUploadHandler(
-  "/brighter/profiles"
+  "/brighter/profiles",
+  "Please select an image file to upload",
+  "Image uploaded successfully"
 );
+
 export const uploadPostImageController = createUploadHandler(
-  "/brighter/posts"
+  "/brighter/posts",
+  "Please select an image file to upload",
+  "Image uploaded successfully"
+);
+
+export const uploadResumeFileController = createUploadHandler(
+  "/brighter/resumes",
+  "Please select a resume file to upload",
+  "Resume uploaded successfully"
 );

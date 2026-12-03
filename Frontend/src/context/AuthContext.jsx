@@ -39,9 +39,16 @@ export const AuthProvider = ({ children }) => {
     checkAuth();
   }, []);
 
-  // Login
+  // Login (Candidate / Company)
   const login = async (userData) => {
     const response = await api.post("/auth/login", userData);
+    setUser(response.data.user);
+    return response.data;
+  };
+
+  // Admin Login
+  const adminLogin = async (userData) => {
+    const response = await api.post("/auth/admin/login", userData);
     setUser(response.data.user);
     return response.data;
   };
@@ -68,6 +75,7 @@ export const AuthProvider = ({ children }) => {
         setUser,
         loading,
         login,
+        adminLogin,
         register,
         logout,
       }}

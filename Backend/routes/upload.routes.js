@@ -1,9 +1,10 @@
 import express from "express";
 import { protect } from "../middlewares/auth.middleware.js";
-import { handleImageUpload } from "../config/multer.js";
+import { handleImageUpload, handleResumeUpload } from "../config/multer.js";
 import {
   uploadProfileImageController,
   uploadPostImageController,
+  uploadResumeFileController,
 } from "../controllers/upload.controller.js";
 
 const router = express.Router();
@@ -22,6 +23,14 @@ router.post(
   protect,
   handleImageUpload(5, "image"),
   uploadPostImageController
+);
+
+// Max 5MB for job application resume PDF/DOC/DOCX files
+router.post(
+  "/resume",
+  protect,
+  handleResumeUpload(5, "resume"),
+  uploadResumeFileController
 );
 
 export default router;

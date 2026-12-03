@@ -1,5 +1,6 @@
 import Comment from "../models/comment.model.js";
 import Post from "../models/post.model.js";
+import { createNotification } from "../utils/createNotification.js";
 
 
 // Add comment
@@ -28,6 +29,16 @@ export const addComment = async(req,res,next)=>{
           post: id,
           author: req.user._id,
           content: content.trim(),
+     });
+
+     await createNotification({
+       recipient: post.author,
+       actor: req.user._id,
+       type: "comment",
+       message: `${req.user.name} commented on your post`,
+       link: "/feed",
+       entityType: "post",
+       entityId: post._id,
      });
 
      await comment.populate('author','name email role');

@@ -1,6 +1,7 @@
 
 import Like from "../models/like.model.js";
 import Post from "../models/post.model.js";
+import { createNotification } from "../utils/createNotification.js";
 
 // LIKE POST
 export const likePost = async (req, res, next) => {
@@ -37,6 +38,16 @@ export const likePost = async (req, res, next) => {
     const like = await Like.create({
       post: id,
       user: req.user._id,
+    });
+
+    await createNotification({
+      recipient: post.author,
+      actor: req.user._id,
+      type: "like",
+      message: `${req.user.name} liked your post`,
+      link: "/feed",
+      entityType: "post",
+      entityId: post._id,
     });
 
     return res.status(201).json({

@@ -4,6 +4,7 @@ import Job from "../models/job/job.model.js";
 import CompanyProfile from "../models/companyprofile.model.js";
 import CandidateProfile from "../models/candidateprofile.model.js";
 import Resume from "../models/resume/resume.model.js";
+import { createNotification } from "../utils/createNotification.js";
 
 const ALLOWED_APPLICATION_STATUSES = [
   "pending",
@@ -17,7 +18,7 @@ const ALLOWED_APPLICATION_STATUSES = [
 export const applyToJob = async (req, res, next) => {
   try {
     const { jobId } = req.params;
-    const { coverLetter, resume } = req.body;
+    const { coverLetter, resume, resumeUrl, resumeFileName } = req.body;
 
     if (!mongoose.Types.ObjectId.isValid(jobId)) {
       return res.status(400).json({
@@ -87,11 +88,41 @@ export const applyToJob = async (req, res, next) => {
       validResumeId = ownedResume._id;
     }
 
+    let validResumeUrl = "";
+    if (resumeUrl) {
+      const trimmedUrl = String(resumeUrl).trim();
+      if (!/^https?:\/\/.+/i.test(trimmedUrl)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid resume URL",
+        });
+      }
+      validResumeUrl = trimmedUrl;
+    }
+
     const application = await Application.create({
       candidate: req.user._id,
       job: jobId,
       coverLetter: coverLetter ? String(coverLetter).trim() : "",
       ...(validResumeId ? { resume: validResumeId } : {}),
+      ...(validResumeUrl
+        ? {
+            resumeUrl: validResumeUrl,
+            resumeFileName: resumeFileName
+              ? String(resumeFileName).trim().slice(0, 200)
+              : "Resume",
+          }
+        : {}),
+    });
+
+    await createNotification({
+      recipient: job.company,
+      actor: req.user._id,
+      type: "job_applied",
+      message: `${req.user.name} applied for ${job.title}`,
+      link: "/jobs",
+      entityType: "application",
+      entityId: application._id,
     });
 
     return res.status(201).json({
@@ -267,6 +298,16 @@ export const updateApplicationStatus = async (req, res, next) => {
 
     application.status = status;
     await application.save();
+
+    await createNotification({
+      recipient: application.candidate,
+      actor: req.user._id,
+      type: "application_status",
+      message: `Your application for ${application.job.title} was marked ${status}`,
+      link: "/jobs",
+      entityType: "application",
+      entityId: application._id,
+    });
 
     return res.status(200).json({
       success: true,
