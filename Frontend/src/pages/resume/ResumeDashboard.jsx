@@ -4,6 +4,7 @@ import toast from "react-hot-toast";
 import {
   FilePenLine,
   Loader2,
+  Mail,
   Pencil,
   Plus,
   Trash2,
@@ -12,6 +13,7 @@ import {
 } from "lucide-react";
 
 import Navbar from "../../components/layout/Navbar";
+import SendResumeEmailModal from "../../components/resume/SendResumeEmailModal";
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
 import pdfToText from "react-pdftotext";
@@ -39,6 +41,7 @@ function ResumeDashboard() {
 
   const [editingResumeId, setEditingResumeId] = useState(null);
   const [editTitle, setEditTitle] = useState("");
+  const [emailResume, setEmailResume] = useState(null);
 
   useEffect(() => {
     let ignore = false;
@@ -322,6 +325,15 @@ function ResumeDashboard() {
                   >
                     <button
                       type="button"
+                      onClick={() => setEmailResume(resume)}
+                      className="rounded p-1.5 text-slate-700 transition-colors hover:bg-white/60"
+                      title="Send resume via email"
+                    >
+                      <Mail className="size-4" />
+                    </button>
+
+                    <button
+                      type="button"
                       onClick={() => handleDelete(resume._id)}
                       className="rounded p-1.5 text-slate-700 transition-colors hover:bg-white/60"
                       title="Delete resume"
@@ -501,6 +513,14 @@ function ResumeDashboard() {
               </button>
             </form>
           </div>
+        )}
+
+        {emailResume && (
+          <SendResumeEmailModal
+            resume={emailResume}
+            senderName={user?.name}
+            onClose={() => setEmailResume(null)}
+          />
         )}
       </main>
     </div>

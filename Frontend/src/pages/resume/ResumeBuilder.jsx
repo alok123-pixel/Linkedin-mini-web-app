@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  Mail,
   Share2,
   Sparkles,
 } from "lucide-react";
@@ -21,6 +22,7 @@ import EducationForm from "../../components/resume/EducationForm";
 import ProjectForm from "../../components/resume/ProjectForm";
 import SkillsForm from "../../components/resume/SkillsForm";
 import ResumePreview from "../../components/resume/ResumePreview";
+import SendResumeEmailModal from "../../components/resume/SendResumeEmailModal";
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
 
@@ -88,6 +90,7 @@ function ResumeBuilder() {
   const [activeSectionIndex, setActiveSectionIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [showEmailModal, setShowEmailModal] = useState(false);
 
   const currentSection = SECTIONS[activeSectionIndex];
 
@@ -252,7 +255,7 @@ function ResumeBuilder() {
             </button>
           </div>
 
-          <div className="flex items-center gap-2 self-end sm:self-auto">
+          <div className="flex flex-wrap items-center gap-2 self-end sm:self-auto">
             <button
               type="button"
               onClick={handleShare}
@@ -260,6 +263,23 @@ function ResumeBuilder() {
             >
               <Share2 className="size-4" />
               Share
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (!resumeData._id) {
+                  toast.error(
+                    "Please save your resume first to send it via email."
+                  );
+                  return;
+                }
+                setShowEmailModal(true);
+              }}
+              className="flex items-center gap-2 rounded-lg bg-gradient-to-br from-emerald-50 to-emerald-100 px-4 py-2 text-xs font-medium text-emerald-700 ring-emerald-300 transition-colors hover:ring"
+            >
+              <Mail className="size-4" />
+              Send Email
             </button>
 
             <button
@@ -421,6 +441,14 @@ function ResumeBuilder() {
           </div>
         </div>
       </main>
+
+      {showEmailModal && (
+        <SendResumeEmailModal
+          resume={resumeData}
+          senderName={user?.name}
+          onClose={() => setShowEmailModal(false)}
+        />
+      )}
     </div>
   );
 }
