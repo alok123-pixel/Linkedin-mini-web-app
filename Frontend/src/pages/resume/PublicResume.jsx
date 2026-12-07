@@ -72,6 +72,7 @@ function PublicResume() {
         <ResumePreview
           data={resume}
           template={resume.template}
+          templateLayout={resume.templateLayout}
           accentColor={resume.accentColor}
         />
       </div>

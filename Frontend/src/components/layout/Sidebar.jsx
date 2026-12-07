@@ -10,6 +10,7 @@ import {
   FileText,
   Bell,
   ShieldCheck,
+  House,
 } from "lucide-react";
 
 import { useAuth } from "../../context/AuthContext";
@@ -27,11 +28,17 @@ function Sidebar() {
         : null;
 
   const menuItems = [
-    {
-      name: "Feed",
-      path: "/feed",
-      icon: Newspaper,
-    },
+    user?.role === "admin"
+      ? {
+          name: "Home",
+          path: "/admin/home",
+          icon: House,
+        }
+      : {
+          name: "Feed",
+          path: "/feed",
+          icon: Newspaper,
+        },
     ...(profilePath
       ? [
           {
@@ -41,11 +48,15 @@ function Sidebar() {
           },
         ]
       : []),
-    {
-      name: "My Network",
-      path: "/network",
-      icon: Users,
-    },
+    ...(user?.role !== "admin"
+      ? [
+          {
+            name: "My Network",
+            path: "/network",
+            icon: Users,
+          },
+        ]
+      : []),
     {
       name: "Jobs",
       path: "/jobs",

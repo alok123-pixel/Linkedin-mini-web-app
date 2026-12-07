@@ -1,8 +1,17 @@
 import ClassicTemplate from "./templates/ClassicTemplate";
 import { TEMPLATE_MAP } from "./templates/templateRegistry";
 
-const ResumePreview = ({ data, template, accentColor, classes = "" }) => {
-  const TemplateComponent = TEMPLATE_MAP[template] || ClassicTemplate;
+const ResumePreview = ({
+  data,
+  template,
+  templateLayout,
+  accentColor,
+  classes = "",
+}) => {
+  const TemplateComponent =
+    TEMPLATE_MAP[templateLayout] ||
+    TEMPLATE_MAP[template] ||
+    ClassicTemplate;
 
   return (
     <div className="w-full print:bg-white print:p-0">

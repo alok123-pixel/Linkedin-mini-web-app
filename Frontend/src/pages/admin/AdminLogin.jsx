@@ -17,7 +17,7 @@ function AdminLogin() {
   const [loading, setLoading] = useState(false);
 
   if (user?.role === "admin") {
-    return <Navigate to="/admin" replace />;
+    return <Navigate to="/admin/home" replace />;
   }
 
   const handleChange = (event) => {
@@ -34,7 +34,7 @@ function AdminLogin() {
       setError("");
       setLoading(true);
       await adminLogin(formData);
-      navigate("/admin", { replace: true });
+      navigate("/admin/home", { replace: true });
     } catch (err) {
       setError(
         err.response?.data?.message ||

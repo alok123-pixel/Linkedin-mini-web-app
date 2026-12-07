@@ -22,7 +22,7 @@ const ProtectedRoute = ({allowedRoles}) =>{
 
     // check user role
     if(allowedRoles &&  !allowedRoles.includes(user.role)){
-        return <Navigate to='/feed' />
+        return <Navigate to={user.role === 'admin' ? '/admin/home' : '/feed'} replace />
     }
 
     return <Outlet/>;

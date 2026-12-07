@@ -16,6 +16,11 @@ const resumeSchema = new mongoose.Schema(
             type:String,
             default: 'classic'
         },
+        templateLayout:{
+            type:String,
+            enum: ['classic', 'modern', 'minimal-image', 'minimal'],
+            default: 'classic'
+        },
         accentColor:{
             type:String,
             default: '#3B82F6'

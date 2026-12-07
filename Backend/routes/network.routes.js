@@ -7,15 +7,18 @@ import {
   respondToRequest,
   removeConnection,
 } from "../controllers/network.controller.js";
-import { protect } from "../middlewares/auth.middleware.js";
+import { protect, authorize } from "../middlewares/auth.middleware.js";
 
 const router = express.Router();
 
-router.get("/people", protect, getPeople);
-router.get("/connections", protect, getMyConnections);
-router.get("/requests", protect, getPendingRequests);
-router.post("/request/:userId", protect, sendConnectionRequest);
-router.patch("/requests/:id", protect, respondToRequest);
-router.delete("/connections/:id", protect, removeConnection);
+// Network is strictly for candidates and companies; admins cannot send or manage connection requests
+router.use(protect, authorize("candidate", "company"));
+
+router.get("/people", getPeople);
+router.get("/connections", getMyConnections);
+router.get("/requests", getPendingRequests);
+router.post("/request/:userId", sendConnectionRequest);
+router.patch("/requests/:id", respondToRequest);
+router.delete("/connections/:id", removeConnection);
 
 export default router;

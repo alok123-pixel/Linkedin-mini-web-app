@@ -20,7 +20,7 @@ import PostCard from "../../components/feed/PostCard";
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
 
-function PersonResultCard({ item, onConnect, connectingId }) {
+function PersonResultCard({ item, onConnect, connectingId, canConnect = true }) {
   const isCompany = item.role === "company";
   const displayName =
     isCompany && item.profile?.companyName
@@ -65,34 +65,36 @@ function PersonResultCard({ item, onConnect, connectingId }) {
         </div>
       </div>
 
-      <div className="shrink-0">
-        {item.connectionStatus === "connected" ? (
-          <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-700">
-            <Check size={14} />
-            Connected
-          </span>
-        ) : item.connectionStatus === "pending_sent" ? (
-          <span className="inline-flex items-center gap-1.5 rounded-xl bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-700">
-            <Clock size={14} />
-            Pending
-          </span>
-        ) : item.connectionStatus === "pending_received" ? (
-          <span className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-50 px-3.5 py-2 text-xs font-semibold text-indigo-700">
-            <Users size={14} />
-            Sent you a request
-          </span>
-        ) : (
-          <button
-            type="button"
-            disabled={connectingId === item._id}
-            onClick={() => onConnect(item._id)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-blue-700 disabled:opacity-50"
-          >
-            <UserPlus size={14} />
-            {connectingId === item._id ? "Sending..." : "Connect"}
-          </button>
-        )}
-      </div>
+      {canConnect && (
+        <div className="shrink-0">
+          {item.connectionStatus === "connected" ? (
+            <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-700">
+              <Check size={14} />
+              Connected
+            </span>
+          ) : item.connectionStatus === "pending_sent" ? (
+            <span className="inline-flex items-center gap-1.5 rounded-xl bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-700">
+              <Clock size={14} />
+              Pending
+            </span>
+          ) : item.connectionStatus === "pending_received" ? (
+            <span className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-50 px-3.5 py-2 text-xs font-semibold text-indigo-700">
+              <Users size={14} />
+              Sent you a request
+            </span>
+          ) : (
+            <button
+              type="button"
+              disabled={connectingId === item._id}
+              onClick={() => onConnect(item._id)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-blue-700 disabled:opacity-50"
+            >
+              <UserPlus size={14} />
+              {connectingId === item._id ? "Sending..." : "Connect"}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -312,6 +314,7 @@ function SearchResults() {
                       item={person}
                       onConnect={handleConnect}
                       connectingId={connectingId}
+                      canConnect={user?.role !== "admin"}
                     />
                   ))}
                 </div>
@@ -328,6 +331,7 @@ function SearchResults() {
                       item={company}
                       onConnect={handleConnect}
                       connectingId={connectingId}
+                      canConnect={user?.role !== "admin"}
                     />
                   ))}
                 </div>

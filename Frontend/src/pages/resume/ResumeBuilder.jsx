@@ -39,6 +39,7 @@ function createEmptyResume(user) {
   return {
     title: "Untitled Resume",
     template: "classic",
+    templateLayout: "classic",
     accentColor: "#3B82F6",
     professional_summary: "",
     skills: [],
@@ -315,8 +316,12 @@ function ResumeBuilder() {
                 <div className="flex items-center gap-2">
                   <TemplateSelector
                     selectedTemplate={resumeData.template}
-                    onChange={(template) =>
-                      setResumeData((prev) => ({ ...prev, template }))
+                    onChange={(selected) =>
+                      setResumeData((prev) => ({
+                        ...prev,
+                        template: selected.slug,
+                        templateLayout: selected.layoutType,
+                      }))
                     }
                   />
 
@@ -436,6 +441,7 @@ function ResumeBuilder() {
             <ResumePreview
               data={resumeData}
               template={resumeData.template}
+              templateLayout={resumeData.templateLayout}
               accentColor={resumeData.accentColor}
             />
           </div>

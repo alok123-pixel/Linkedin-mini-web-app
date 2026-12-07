@@ -40,8 +40,14 @@ const Navbar = () => {
         : null;
 
   const navLinks = [
-    { name: "Home", path: "/feed", icon: House },
-    { name: "Network", path: "/network", icon: Users },
+    {
+      name: "Home",
+      path: user?.role === "admin" ? "/admin/home" : "/feed",
+      icon: House,
+    },
+    ...(user?.role !== "admin"
+      ? [{ name: "Network", path: "/network", icon: Users }]
+      : []),
     { name: "Jobs", path: "/jobs", icon: BriefcaseBusiness },
     ...(user?.role === "candidate"
       ? [{ name: "Resume", path: "/resume-builder", icon: FileText }]

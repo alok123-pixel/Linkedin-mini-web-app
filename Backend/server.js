@@ -5,6 +5,7 @@ import cors from 'cors'
 import connectDB from './config/db.js'
 import { initSocket } from './config/socket.js'
 import { seedAdminFromEnv } from './utils/seedAdmin.js'
+import { seedResumeTemplates } from './utils/seedResumeTemplates.js'
 import authRoutes from './routes/auth.routes.js'
 import cookieParser from "cookie-parser";
 import candidateRoutes from './routes/candidate.routes.js'
@@ -27,6 +28,7 @@ const PORT = process.env.PORT || 3000;
 
 await connectDB();
 await seedAdminFromEnv();
+await seedResumeTemplates();
 
 app.use(express.json({ limit: "10mb" }));
 app.use(cookieParser());

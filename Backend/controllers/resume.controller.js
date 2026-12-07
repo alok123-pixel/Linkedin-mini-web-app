@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import Resume from "../models/resume/resume.model.js";
+import ResumeTemplate from "../models/resume/resumeTemplate.model.js";
 import { sendEmail } from "../utils/sendEmail.js";
 
 function escapeHtml(value = "") {
@@ -33,15 +34,56 @@ function pickResumeFields(body) {
   return data;
 }
 
+// GET ACTIVE RESUME TEMPLATES PROVIDED BY ADMIN
+export const getAvailableResumeTemplates = async (req, res, next) => {
+  try {
+    const templates = await ResumeTemplate.find({ isActive: true })
+      .sort({ createdAt: 1 })
+      .lean();
+
+    return res.status(200).json({
+      success: true,
+      templates,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 // CREATE RESUME (Candidate only)
 export const createResume = async (req, res, next) => {
   try {
     const payload = pickResumeFields(req.body);
 
+    const requestedSlug = payload.template
+      ? String(payload.template).trim().toLowerCase()
+      : null;
+
+    const activeTemplate = requestedSlug
+      ? await ResumeTemplate.findOne({
+          slug: requestedSlug,
+          isActive: true,
+        }).lean()
+      : await ResumeTemplate.findOne({ isActive: true })
+          .sort({ createdAt: 1 })
+          .lean();
+
+    if (!activeTemplate) {
+      return res.status(400).json({
+        success: false,
+        message: requestedSlug
+          ? "Selected resume template is not available."
+          : "No active resume templates are available right now.",
+      });
+    }
+
     const resume = await Resume.create({
       ...payload,
       candidate: req.user._id,
       title: payload.title?.trim() || "Untitled Resume",
+      template: activeTemplate.slug,
+      templateLayout: activeTemplate.layoutType,
+      accentColor: payload.accentColor || activeTemplate.defaultAccentColor,
     });
 
     return res.status(201).json({
@@ -101,6 +143,15 @@ export const getResumeById = async (req, res, next) => {
       });
     }
 
+    if (!resume.templateLayout) {
+      const tpl = await ResumeTemplate.findOne({ slug: resume.template })
+        .select("layoutType")
+        .lean();
+      if (tpl?.layoutType) {
+        resume.templateLayout = tpl.layoutType;
+      }
+    }
+
     return res.status(200).json({
       success: true,
       resume,
@@ -129,6 +180,15 @@ export const getPublicResumeById = async (req, res, next) => {
         success: false,
         message: "Resume not found",
       });
+    }
+
+    if (!resume.templateLayout) {
+      const tpl = await ResumeTemplate.findOne({ slug: resume.template })
+        .select("layoutType")
+        .lean();
+      if (tpl?.layoutType) {
+        resume.templateLayout = tpl.layoutType;
+      }
     }
 
     return res.status(200).json({
@@ -172,6 +232,25 @@ export const updateResume = async (req, res, next) => {
 
     if (typeof updates.title === "string") {
       updates.title = updates.title.trim() || "Untitled Resume";
+    }
+
+    if (updates.template !== undefined) {
+      const requestedSlug = String(updates.template).trim().toLowerCase();
+      const activeTemplate = await ResumeTemplate.findOne({
+        slug: requestedSlug,
+        isActive: true,
+      }).lean();
+
+      if (!activeTemplate) {
+        return res.status(400).json({
+          success: false,
+          message:
+            "Selected resume template is not available. Choose an active admin template.",
+        });
+      }
+
+      updates.template = activeTemplate.slug;
+      updates.templateLayout = activeTemplate.layoutType;
     }
 
     Object.assign(resume, updates);

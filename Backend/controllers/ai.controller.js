@@ -1,4 +1,5 @@
 import Resume from "../models/resume/resume.model.js";
+import ResumeTemplate from "../models/resume/resumeTemplate.model.js";
 import ai from "../config/ai.js";
 
 async function generateEnhancedText(systemPrompt, userContent) {
@@ -206,9 +207,23 @@ ${String(resumeText).trim()}`;
     const parsed = parseAiJson(extractedContent);
     const sanitizedData = sanitizeExtractedResume(parsed);
 
+    const activeTemplate = await ResumeTemplate.findOne({ isActive: true })
+      .sort({ createdAt: 1 })
+      .lean();
+
+    if (!activeTemplate) {
+      return res.status(400).json({
+        success: false,
+        message: "No active resume templates are available right now.",
+      });
+    }
+
     const newResume = await Resume.create({
       candidate: req.user._id,
       title: title?.trim() || "Uploaded Resume",
+      template: activeTemplate.slug,
+      templateLayout: activeTemplate.layoutType,
+      accentColor: activeTemplate.defaultAccentColor,
       ...sanitizedData,
     });
 

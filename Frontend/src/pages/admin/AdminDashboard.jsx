@@ -1,14 +1,20 @@
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import {
   Ban,
   BriefcaseBusiness,
   CheckCircle2,
   ClipboardList,
+  ExternalLink,
   FileText,
+  Handshake,
   History,
+  LayoutTemplate,
   Loader2,
   Newspaper,
+  Pencil,
+  Plus,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -19,6 +25,7 @@ import {
 
 import Navbar from "../../components/layout/Navbar";
 import Sidebar from "../../components/layout/Sidebar";
+import TemplateFormModal from "../../components/admin/TemplateFormModal";
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
 
@@ -27,6 +34,10 @@ const TABS = [
   { id: "users", label: "Users", icon: Users },
   { id: "posts", label: "Posts", icon: Newspaper },
   { id: "jobs", label: "Jobs", icon: BriefcaseBusiness },
+  { id: "applications", label: "Applications", icon: ClipboardList },
+  { id: "connections", label: "Connections", icon: Handshake },
+  { id: "resumes", label: "Resumes", icon: FileText },
+  { id: "templates", label: "Resume Templates", icon: LayoutTemplate },
   { id: "audit", label: "Audit Logs", icon: History },
 ];
 
@@ -35,6 +46,11 @@ const STATUS_BADGES = {
   restricted: "bg-red-50 text-red-600",
   draft: "bg-amber-50 text-amber-700",
   closed: "bg-gray-100 text-gray-600",
+  pending: "bg-amber-50 text-amber-700",
+  reviewed: "bg-blue-50 text-blue-700",
+  shortlisted: "bg-indigo-50 text-indigo-700",
+  accepted: "bg-emerald-50 text-emerald-700",
+  rejected: "bg-red-50 text-red-600",
 };
 
 function ModerationModal({ pendingAction, onClose, onConfirm, submitting }) {
@@ -108,7 +124,16 @@ function ModerationModal({ pendingAction, onClose, onConfirm, submitting }) {
 
 function AdminDashboard() {
   const { user: currentUser } = useAuth();
-  const [activeTab, setActiveTab] = useState("overview");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get("tab") || "overview";
+  const activeTab = TABS.some((tab) => tab.id === requestedTab)
+    ? requestedTab
+    : "overview";
+
+  const handleTabSelect = (tabId) => {
+    setSearchParams(tabId === "overview" ? {} : { tab: tabId });
+  };
+
   const [loading, setLoading] = useState(true);
   const [submittingAction, setSubmittingAction] = useState(false);
 
@@ -116,7 +141,15 @@ function AdminDashboard() {
   const [users, setUsers] = useState([]);
   const [posts, setPosts] = useState([]);
   const [jobs, setJobs] = useState([]);
+  const [applications, setApplications] = useState([]);
+  const [connections, setConnections] = useState([]);
+  const [resumes, setResumes] = useState([]);
+  const [templates, setTemplates] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
+
+  const [showTemplateModal, setShowTemplateModal] = useState(false);
+  const [editingTemplate, setEditingTemplate] = useState(null);
+  const [savingTemplate, setSavingTemplate] = useState(false);
 
   // Filters
   const [userSearch, setUserSearch] = useState("");
@@ -128,6 +161,10 @@ function AdminDashboard() {
 
   const [jobSearch, setJobSearch] = useState("");
   const [jobStatusFilter, setJobStatusFilter] = useState("");
+
+  const [applicationStatusFilter, setApplicationStatusFilter] = useState("");
+  const [connectionStatusFilter, setConnectionStatusFilter] = useState("");
+  const [resumeSearch, setResumeSearch] = useState("");
 
   const [auditTargetFilter, setAuditTargetFilter] = useState("");
   const [pendingAction, setPendingAction] = useState(null);
@@ -168,6 +205,34 @@ function AdminDashboard() {
             },
           });
           setJobs(response.data?.jobs || []);
+        } else if (tab === "applications") {
+          const response = await api.get("/admin/applications", {
+            params: {
+              ...(applicationStatusFilter
+                ? { status: applicationStatusFilter }
+                : {}),
+            },
+          });
+          setApplications(response.data?.applications || []);
+        } else if (tab === "connections") {
+          const response = await api.get("/admin/connections", {
+            params: {
+              ...(connectionStatusFilter
+                ? { status: connectionStatusFilter }
+                : {}),
+            },
+          });
+          setConnections(response.data?.connections || []);
+        } else if (tab === "resumes") {
+          const response = await api.get("/admin/resumes", {
+            params: {
+              ...(resumeSearch.trim() ? { search: resumeSearch.trim() } : {}),
+            },
+          });
+          setResumes(response.data?.resumes || []);
+        } else if (tab === "templates") {
+          const response = await api.get("/admin/resume-templates");
+          setTemplates(response.data?.templates || []);
         } else if (tab === "audit") {
           const response = await api.get("/admin/audit-logs", {
             params: {
@@ -186,12 +251,15 @@ function AdminDashboard() {
     },
     [
       activeTab,
+      applicationStatusFilter,
       auditTargetFilter,
+      connectionStatusFilter,
       fetchStats,
       jobSearch,
       jobStatusFilter,
       postSearch,
       postStatusFilter,
+      resumeSearch,
       userRoleFilter,
       userSearch,
       userStatusFilter,
@@ -224,6 +292,69 @@ function AdminDashboard() {
       );
     } finally {
       setSubmittingAction(false);
+    }
+  };
+
+  const handleSaveTemplate = async (payload) => {
+    try {
+      setSavingTemplate(true);
+      if (editingTemplate?._id) {
+        await api.patch(
+          `/admin/resume-templates/${editingTemplate._id}`,
+          payload
+        );
+        toast.success("Resume template updated");
+      } else {
+        await api.post("/admin/resume-templates", payload);
+        toast.success("Resume template created");
+      }
+      setShowTemplateModal(false);
+      setEditingTemplate(null);
+      await Promise.all([fetchStats(), fetchTabData("templates")]);
+    } catch (error) {
+      toast.error(
+        error.response?.data?.message || "Failed to save resume template."
+      );
+    } finally {
+      setSavingTemplate(false);
+    }
+  };
+
+  const handleToggleTemplateActive = async (template) => {
+    try {
+      await api.patch(`/admin/resume-templates/${template._id}`, {
+        isActive: !template.isActive,
+      });
+      toast.success(
+        !template.isActive
+          ? "Template enabled for candidates"
+          : "Template disabled for candidates"
+      );
+      await Promise.all([fetchStats(), fetchTabData("templates")]);
+    } catch (error) {
+      toast.error(
+        error.response?.data?.message || "Failed to update template status."
+      );
+    }
+  };
+
+  const handleDeleteTemplate = async (template) => {
+    if (
+      !window.confirm(
+        `Delete template "${template.name}"? Candidates will no longer be able to choose it.`
+      )
+    ) {
+      return;
+    }
+
+    try {
+      await api.delete(`/admin/resume-templates/${template._id}`);
+      toast.success("Resume template deleted");
+      await Promise.all([fetchStats(), fetchTabData("templates")]);
+    } catch (error) {
+      toast.error(
+        error.response?.data?.message || "Failed to delete resume template."
+      );
     }
   };
 
@@ -273,7 +404,7 @@ function AdminDashboard() {
                   <button
                     key={tab.id}
                     type="button"
-                    onClick={() => setActiveTab(tab.id)}
+                    onClick={() => handleTabSelect(tab.id)}
                     className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-semibold transition ${
                       activeTab === tab.id
                         ? "bg-indigo-600 text-white"
@@ -382,7 +513,8 @@ function AdminDashboard() {
                         {stats?.resumes ?? 0}
                       </p>
                       <p className="mt-1 text-xs text-gray-500">
-                        Created in Resume Builder
+                        {stats?.templates?.active ?? 0} of{" "}
+                        {stats?.templates?.total ?? 0} templates active
                       </p>
                     </div>
 
@@ -853,6 +985,370 @@ function AdminDashboard() {
             </div>
           )}
 
+          {/* Applications Tab */}
+          {activeTab === "applications" && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
+                <p className="text-xs font-semibold text-gray-600">
+                  Filter job applications by hiring status
+                </p>
+                <select
+                  value={applicationStatusFilter}
+                  onChange={(event) =>
+                    setApplicationStatusFilter(event.target.value)
+                  }
+                  className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 outline-none"
+                >
+                  <option value="">All Status</option>
+                  <option value="pending">Pending</option>
+                  <option value="reviewed">Reviewed</option>
+                  <option value="shortlisted">Shortlisted</option>
+                  <option value="accepted">Accepted</option>
+                  <option value="rejected">Rejected</option>
+                </select>
+              </div>
+
+              <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+                {loading ? (
+                  <div className="flex items-center justify-center py-14">
+                    <Loader2
+                      size={22}
+                      className="animate-spin text-indigo-600"
+                    />
+                  </div>
+                ) : applications.length === 0 ? (
+                  <p className="py-12 text-center text-sm text-gray-500">
+                    No job applications found.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-gray-100">
+                    {applications.map((app) => (
+                      <div
+                        key={app._id}
+                        className="flex flex-col justify-between gap-3 px-5 py-4 sm:flex-row sm:items-center"
+                      >
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-bold text-gray-900">
+                              {app.candidate?.name || "Candidate"}
+                            </span>
+                            <span className="text-xs text-gray-400">
+                              applied for
+                            </span>
+                            <span className="text-sm font-semibold text-indigo-700">
+                              {app.job?.title || "Job"}
+                            </span>
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize ${
+                                STATUS_BADGES[app.status] ||
+                                "bg-gray-100 text-gray-600"
+                              }`}
+                            >
+                              {app.status}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-xs text-gray-500">
+                            {app.candidate?.email} · Company:{" "}
+                            {app.job?.company?.name || "Company"} ·{" "}
+                            {new Date(
+                              app.appliedAt || app.createdAt
+                            ).toLocaleDateString()}
+                          </p>
+                        </div>
+
+                        {(app.resumeUrl || app.resume?._id) && (
+                          <a
+                            href={app.resumeUrl || `/resumes/${app.resume._id}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex w-fit items-center gap-1.5 rounded-xl bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+                          >
+                            <FileText size={13} />
+                            <span>
+                              {app.resumeFileName ||
+                                app.resume?.title ||
+                                "View Resume"}
+                            </span>
+                            <ExternalLink size={12} />
+                          </a>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Connections Tab */}
+          {activeTab === "connections" && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
+                <p className="text-xs font-semibold text-gray-600">
+                  Filter member connections by status
+                </p>
+                <select
+                  value={connectionStatusFilter}
+                  onChange={(event) =>
+                    setConnectionStatusFilter(event.target.value)
+                  }
+                  className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 outline-none"
+                >
+                  <option value="">All Status</option>
+                  <option value="accepted">Accepted</option>
+                  <option value="pending">Pending</option>
+                  <option value="rejected">Rejected</option>
+                </select>
+              </div>
+
+              <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+                {loading ? (
+                  <div className="flex items-center justify-center py-14">
+                    <Loader2
+                      size={22}
+                      className="animate-spin text-indigo-600"
+                    />
+                  </div>
+                ) : connections.length === 0 ? (
+                  <p className="py-12 text-center text-sm text-gray-500">
+                    No connections found.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-gray-100">
+                    {connections.map((conn) => (
+                      <div
+                        key={conn._id}
+                        className="flex flex-col justify-between gap-2 px-5 py-4 sm:flex-row sm:items-center"
+                      >
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2 text-sm">
+                            <span className="font-bold text-gray-900">
+                              {conn.requester?.name || "Member"}
+                            </span>
+                            <span className="text-xs text-gray-400">↔</span>
+                            <span className="font-bold text-gray-900">
+                              {conn.recipient?.name || "Member"}
+                            </span>
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize ${
+                                STATUS_BADGES[conn.status] ||
+                                "bg-gray-100 text-gray-600"
+                              }`}
+                            >
+                              {conn.status}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-xs text-gray-500">
+                            {conn.requester?.email} · {conn.recipient?.email} ·{" "}
+                            {new Date(conn.updatedAt).toLocaleDateString()}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Resumes Tab */}
+          {activeTab === "resumes" && (
+            <div className="space-y-4">
+              <div className="flex items-center gap-2 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
+                <div className="flex flex-1 items-center gap-2 rounded-xl bg-gray-100 px-3 py-2">
+                  <Search size={16} className="text-gray-500" />
+                  <input
+                    type="text"
+                    value={resumeSearch}
+                    onChange={(event) => setResumeSearch(event.target.value)}
+                    placeholder="Search resume title..."
+                    className="w-full bg-transparent text-sm outline-none"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleTabSelect("templates")}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-50 px-3.5 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+                >
+                  <LayoutTemplate size={14} />
+                  Manage Templates
+                </button>
+              </div>
+
+              <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+                {loading ? (
+                  <div className="flex items-center justify-center py-14">
+                    <Loader2
+                      size={22}
+                      className="animate-spin text-indigo-600"
+                    />
+                  </div>
+                ) : resumes.length === 0 ? (
+                  <p className="py-12 text-center text-sm text-gray-500">
+                    No resumes created yet.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-gray-100">
+                    {resumes.map((resItem) => (
+                      <div
+                        key={resItem._id}
+                        className="flex flex-col justify-between gap-3 px-5 py-4 sm:flex-row sm:items-center"
+                      >
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-bold text-gray-900">
+                              {resItem.title}
+                            </span>
+                            <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold capitalize text-blue-700">
+                              {resItem.template}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-xs text-gray-500">
+                            {resItem.candidate?.name || "Candidate"} (
+                            {resItem.candidate?.email}) · Updated{" "}
+                            {new Date(resItem.updatedAt).toLocaleDateString()}
+                          </p>
+                        </div>
+
+                        <a
+                          href={`/resumes/${resItem._id}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex w-fit items-center gap-1.5 rounded-xl bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+                        >
+                          <ExternalLink size={13} />
+                          Preview Resume
+                        </a>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Resume Templates Tab */}
+          {activeTab === "templates" && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
+                <div>
+                  <h2 className="text-sm font-bold text-gray-900">
+                    Manage Resume Templates
+                  </h2>
+                  <p className="text-xs text-gray-500">
+                    Only active templates listed here can be selected and used
+                    by candidates.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingTemplate(null);
+                    setShowTemplateModal(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700"
+                >
+                  <Plus size={15} />
+                  Add Template
+                </button>
+              </div>
+
+              <div className="space-y-3">
+                {loading ? (
+                  <div className="flex items-center justify-center rounded-2xl border border-gray-200 bg-white py-14">
+                    <Loader2
+                      size={22}
+                      className="animate-spin text-indigo-600"
+                    />
+                  </div>
+                ) : templates.length === 0 ? (
+                  <div className="rounded-2xl border border-gray-200 bg-white py-12 text-center text-sm text-gray-500">
+                    No resume templates configured yet. Click &ldquo;Add
+                    Template&rdquo; to publish one for candidates.
+                  </div>
+                ) : (
+                  templates.map((tpl) => (
+                    <div
+                      key={tpl._id}
+                      className="flex flex-col justify-between gap-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className="h-3.5 w-3.5 shrink-0 rounded-full border border-gray-200"
+                            style={{
+                              backgroundColor:
+                                tpl.defaultAccentColor || "#3B82F6",
+                            }}
+                          />
+                          <h3 className="text-sm font-bold text-gray-900">
+                            {tpl.name}
+                          </h3>
+                          <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-[11px] font-semibold capitalize text-gray-600">
+                            {tpl.layoutType}
+                          </span>
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                              tpl.isActive
+                                ? "bg-emerald-50 text-emerald-700"
+                                : "bg-gray-100 text-gray-500"
+                            }`}
+                          >
+                            {tpl.isActive ? "Active" : "Disabled"}
+                          </span>
+                        </div>
+                        {tpl.description && (
+                          <p className="mt-1.5 text-xs text-gray-600">
+                            {tpl.description}
+                          </p>
+                        )}
+                        <p className="mt-1 font-mono text-[11px] text-gray-400">
+                          slug: {tpl.slug}
+                        </p>
+                      </div>
+
+                      <div className="flex shrink-0 flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleTemplateActive(tpl)}
+                          className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+                            tpl.isActive
+                              ? "bg-amber-50 text-amber-700 hover:bg-amber-100"
+                              : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                          }`}
+                        >
+                          {tpl.isActive ? "Disable" : "Enable"}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingTemplate(tpl);
+                            setShowTemplateModal(true);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-xl bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+                        >
+                          <Pencil size={13} />
+                          Edit
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteTemplate(tpl)}
+                          className="inline-flex items-center gap-1 rounded-xl bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-100"
+                        >
+                          <Trash2 size={13} />
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Audit Logs Tab */}
           {activeTab === "audit" && (
             <div className="space-y-4">
@@ -931,6 +1427,19 @@ function AdminDashboard() {
         onConfirm={handleConfirmModeration}
         submitting={submittingAction}
       />
+
+      {showTemplateModal && (
+        <TemplateFormModal
+          key={editingTemplate?._id || "new-template"}
+          template={editingTemplate}
+          saving={savingTemplate}
+          onClose={() => {
+            setShowTemplateModal(false);
+            setEditingTemplate(null);
+          }}
+          onSubmit={handleSaveTemplate}
+        />
+      )}
     </div>
   );
 }

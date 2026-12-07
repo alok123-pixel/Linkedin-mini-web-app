@@ -1,6 +1,7 @@
 import express from "express";
 import {
   createResume,
+  getAvailableResumeTemplates,
   getMyResumes,
   getResumeById,
   getPublicResumeById,
@@ -12,6 +13,7 @@ import { protect, authorize } from "../middlewares/auth.middleware.js";
 
 const router = express.Router();
 
+router.get("/templates", protect, getAvailableResumeTemplates);
 router.get("/my", protect, authorize("candidate"), getMyResumes);
 router.get("/public/:id", getPublicResumeById);
 router.get("/:id", protect, getResumeById);
