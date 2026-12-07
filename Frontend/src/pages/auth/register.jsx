@@ -173,6 +173,16 @@ function Register() {
           </Link>
         </p>
 
+        <p className="mt-2.5 text-center text-xs text-gray-500">
+          Trouble signing in?{" "}
+          <Link
+            to="/forgot-password"
+            className="font-semibold text-blue-600 hover:underline"
+          >
+            Forgot password?
+          </Link>
+        </p>
+
       </div>
     </div>
   );

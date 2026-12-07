@@ -3,6 +3,7 @@ import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
 import User from "../../models/user.model.js";
+import { sendEmail } from "../../utils/sendEmail.js";
 
 // Generate access and refresh tokens
 const generateTokens = (user) => {
@@ -313,6 +314,163 @@ export const logout = async (req, res, next) => {
     return res.status(200).json({
       success: true,
       message: "Logout successful",
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// FORGOT PASSWORD (Candidate / Company)
+export const forgotPassword = async (req, res, next) => {
+  try {
+    const email = String(req.body.email || "").trim().toLowerCase();
+
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please enter a valid email address",
+      });
+    }
+
+    const genericResponse = {
+      success: true,
+      message:
+        "If an account with that email exists, a password reset link has been sent.",
+    };
+
+    const user = await User.findOne({
+      email,
+      status: "active",
+      role: { $in: ["candidate", "company"] },
+    });
+
+    if (!user) {
+      return res.status(200).json(genericResponse);
+    }
+
+    const rawToken = crypto.randomBytes(32).toString("hex");
+    user.resetPasswordTokenHash = hashToken(rawToken);
+    user.resetPasswordExpires = new Date(Date.now() + 15 * 60 * 1000);
+    await user.save();
+
+    const clientBase = (
+      process.env.CLIENT_URL || "http://localhost:5173"
+    ).replace(/\/+$/, "");
+    const resetUrl = `${clientBase}/reset-password/${rawToken}`;
+
+    const text = [
+      `Hi ${user.name},`,
+      "",
+      "We received a request to reset your Brighter password.",
+      `Reset your password using this link (valid for 15 minutes): ${resetUrl}`,
+      "",
+      "If you didn't request this, you can safely ignore this email.",
+    ].join("\n");
+
+    const safeName = String(user.name || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+
+    const html = `
+      <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; background: #f8fafc; color: #1f2937; border-radius: 12px;">
+        <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 24px;">
+          <h2 style="margin: 0 0 8px; color: #1d4ed8; font-size: 20px;">Reset Your Password</h2>
+          <p style="margin: 0 0 14px; font-size: 14px; line-height: 1.5;">
+            Hi <strong>${safeName}</strong>, we received a request to reset your <strong>Brighter</strong> account password.
+          </p>
+          <p style="margin: 0 0 18px; font-size: 13px; color: #475569;">
+            Click the button below to choose a new password. This link expires in <strong>15 minutes</strong>.
+          </p>
+          <a href="${resetUrl}" target="_blank" rel="noopener noreferrer" style="display: inline-block; background: #2563eb; color: #ffffff; text-decoration: none; padding: 11px 20px; border-radius: 8px; font-size: 14px; font-weight: 600;">
+            Reset Password
+          </a>
+          <p style="margin: 18px 0 0; font-size: 12px; color: #64748b; word-break: break-all;">
+            Or copy this link: <a href="${resetUrl}" style="color: #2563eb;">${resetUrl}</a>
+          </p>
+          <p style="margin: 14px 0 0; font-size: 12px; color: #94a3b8;">
+            If you did not request a password reset, you can safely ignore this email.
+          </p>
+        </div>
+      </div>
+    `;
+
+    try {
+      await sendEmail({
+        to: user.email,
+        subject: "Reset your Brighter password",
+        text,
+        html,
+      });
+    } catch (emailError) {
+      user.resetPasswordTokenHash = undefined;
+      user.resetPasswordExpires = undefined;
+      await user.save();
+
+      if (emailError.statusCode) {
+        return res.status(emailError.statusCode).json({
+          success: false,
+          message: emailError.message,
+        });
+      }
+      throw emailError;
+    }
+
+    return res.status(200).json(genericResponse);
+  } catch (error) {
+    next(error);
+  }
+};
+
+// RESET PASSWORD USING TOKEN
+export const resetPassword = async (req, res, next) => {
+  try {
+    const { token } = req.params;
+    const { password } = req.body;
+
+    if (!token) {
+      return res.status(400).json({
+        success: false,
+        message: "Reset token is required",
+      });
+    }
+
+    if (typeof password !== "string" || password.length < 8) {
+      return res.status(400).json({
+        success: false,
+        message: "Password must be at least 8 characters",
+      });
+    }
+
+    const tokenHash = hashToken(token);
+
+    const user = await User.findOne({
+      resetPasswordTokenHash: tokenHash,
+      resetPasswordExpires: { $gt: new Date() },
+      status: "active",
+    }).select("+resetPasswordTokenHash +resetPasswordExpires");
+
+    if (!user) {
+      return res.status(400).json({
+        success: false,
+        message: "Reset link is invalid or has expired",
+      });
+    }
+
+    user.password = await bcrypt.hash(password, 12);
+    user.resetPasswordTokenHash = undefined;
+    user.resetPasswordExpires = undefined;
+    user.refreshTokenHash = undefined;
+    await user.save();
+
+    res.clearCookie("accessToken");
+    res.clearCookie("refreshToken");
+
+    return res.status(200).json({
+      success: true,
+      message: "Password reset successful! You can now sign in.",
     });
   } catch (error) {
     next(error);

@@ -16,6 +16,8 @@ import Notifications from './pages/notifications/Notifications';
 import SearchResults from './pages/search/SearchResults';
 import AdminDashboard from './pages/admin/AdminDashboard';
 import AdminLogin from './pages/admin/AdminLogin';
+import ForgotPassword from './pages/auth/ForgotPassword';
+import ResetPassword from './pages/auth/ResetPassword';
 import {Toaster} from 'react-hot-toast'
 
 
@@ -29,6 +31,8 @@ function App() {
        <Route path='/login' element={<Login/>} />
        <Route path='/admin/login' element={<AdminLogin/>} />
        <Route path='/register' element={<Register/>} />
+       <Route path='/forgot-password' element={<ForgotPassword/>} />
+       <Route path='/reset-password/:token' element={<ResetPassword/>} />
        <Route path='/resumes/:id' element={<PublicResume/>} />
 
        {/* Protected routes */}

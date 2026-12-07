@@ -1,11 +1,13 @@
 
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 
 function Login() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { login } = useAuth();
+  const statusMessage = location.state?.message || "";
 
   const [formData, setFormData] = useState({
     email: "",
@@ -72,6 +74,13 @@ function Login() {
           </p>
         </div>
 
+        {/* Success Banner */}
+        {statusMessage && (
+          <div className="mb-4 rounded-lg bg-emerald-50 p-3 text-sm font-medium text-emerald-700">
+            {statusMessage}
+          </div>
+        )}
+
         {/* Error */}
         {error && (
           <div className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-600">
@@ -99,9 +108,17 @@ function Login() {
           </div>
 
           <div>
-            <label className="mb-2 block text-sm font-medium text-gray-700">
-              Password
-            </label>
+            <div className="mb-2 flex items-center justify-between">
+              <label className="block text-sm font-medium text-gray-700">
+                Password
+              </label>
+              <Link
+                to="/forgot-password"
+                className="text-xs font-semibold text-blue-600 hover:underline"
+              >
+                Forgot password?
+              </Link>
+            </div>
 
             <input
               type="password"
