@@ -45,7 +45,7 @@ export const likePost = async (req, res, next) => {
       actor: req.user._id,
       type: "like",
       message: `${req.user.name} liked your post`,
-      link: "/feed",
+      link: `/feed?postId=${post._id}`,
       entityType: "post",
       entityId: post._id,
     });

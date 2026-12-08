@@ -112,9 +112,18 @@ export const globalSearch = async (req, res, next) => {
           status: "active",
           role: { $in: ["candidate", "company"] },
         })
-          .select("name email role")
+          .select("name email role isVerified")
           .lean()
       : [];
+
+    const verifiedCompanyIds =
+      req.user.role === "admin"
+        ? null
+        : await User.find({
+            role: "company",
+            status: "active",
+            isVerified: true,
+          }).distinct("_id");
 
     const candidateUserIds = allCandidateAndCompanyUsers
       .filter((u) => u.role === "candidate")
@@ -146,6 +155,7 @@ export const globalSearch = async (req, res, next) => {
       ),
       Job.find({
         status: "active",
+        ...(verifiedCompanyIds ? { company: { $in: verifiedCompanyIds } } : {}),
         $or: [
           { title: regex },
           { location: regex },
@@ -153,7 +163,7 @@ export const globalSearch = async (req, res, next) => {
           { employmentType: regex },
         ],
       })
-        .populate("company", "name email")
+        .populate("company", "name email isVerified")
         .sort({ createdAt: -1 })
         .limit(limit)
         .lean(),
@@ -223,6 +233,7 @@ export const globalSearch = async (req, res, next) => {
 
     const jobs = jobsRaw.map((job) => ({
       ...job,
+      companyVerified: Boolean(job.company?.isVerified),
       companyProfile: job.company?._id
         ? jobCompanyMap.get(job.company._id.toString()) || null
         : null,

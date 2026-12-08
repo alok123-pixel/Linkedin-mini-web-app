@@ -1,5 +1,44 @@
 import CompanyProfile from "../models/companyprofile.model.js";
 
+const parseCoordinate = (value) => {
+  if (value === null || value === undefined || value === "") return null;
+  const num = Number(value);
+  return Number.isFinite(num) ? num : null;
+};
+
+const normalizeLocationDetails = (details) => {
+  if (!details || typeof details !== "object") return undefined;
+
+  return {
+    addressLine:
+      typeof details.addressLine === "string" ? details.addressLine.trim() : "",
+    city: typeof details.city === "string" ? details.city.trim() : "",
+    state: typeof details.state === "string" ? details.state.trim() : "",
+    country: typeof details.country === "string" ? details.country.trim() : "",
+    postalCode:
+      typeof details.postalCode === "string" ? details.postalCode.trim() : "",
+    latitude: parseCoordinate(details.latitude),
+    longitude: parseCoordinate(details.longitude),
+  };
+};
+
+const formatLocationSummary = (details, fallbackLocation = "") => {
+  if (typeof fallbackLocation === "string" && fallbackLocation.trim()) {
+    return fallbackLocation.trim();
+  }
+
+  if (!details) return "";
+
+  const primaryParts = [details.city, details.state, details.country].filter(
+    Boolean
+  );
+  if (primaryParts.length > 0) {
+    return primaryParts.join(", ");
+  }
+
+  return [details.addressLine, details.postalCode].filter(Boolean).join(", ");
+};
+
 
 
 
@@ -30,6 +69,7 @@ export const createCompanyProfile = async (req, res, next) => {
       website,
       industry,
       location,
+      locationDetails,
       logo,
       employeeCount,
     } = req.body;
@@ -41,13 +81,17 @@ export const createCompanyProfile = async (req, res, next) => {
       });
     }
 
+    const normalizedDetails = normalizeLocationDetails(locationDetails);
+    const resolvedLocation = formatLocationSummary(normalizedDetails, location);
+
     const profile = await CompanyProfile.create({
       user: req.user._id,
       companyName: companyName.trim(),
       description,
       website,
       industry,
-      location,
+      location: resolvedLocation,
+      ...(normalizedDetails ? { locationDetails: normalizedDetails } : {}),
       logo,
       employeeCount,
     });
@@ -83,7 +127,7 @@ export const getMyCompanyProfile = async (req, res, next) => {
 
     const profile = await CompanyProfile.findOne({
       user: req.user._id,
-    }).populate("user", "name email role");
+    }).populate("user", "name email role isVerified verifiedAt");
 
     if (!profile) {
       return res.status(404).json({
@@ -119,6 +163,7 @@ export const updateCompanyProfile = async (req, res, next) => {
       "website",
       "industry",
       "location",
+      "locationDetails",
       "logo",
       "employeeCount",
     ];
@@ -130,6 +175,23 @@ export const updateCompanyProfile = async (req, res, next) => {
         updates[field] = req.body[field];
       }
     });
+
+    if (updates.locationDetails !== undefined) {
+      const normalizedDetails = normalizeLocationDetails(
+        updates.locationDetails
+      );
+      if (normalizedDetails) {
+        updates.locationDetails = normalizedDetails;
+        updates.location = formatLocationSummary(
+          normalizedDetails,
+          updates.location
+        );
+      } else {
+        delete updates.locationDetails;
+      }
+    } else if (typeof updates.location === "string") {
+      updates.location = updates.location.trim();
+    }
 
     if (typeof updates.companyName === "string") {
       updates.companyName = updates.companyName.trim();

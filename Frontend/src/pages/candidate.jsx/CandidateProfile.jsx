@@ -1,5 +1,6 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 
 import {
@@ -21,7 +22,11 @@ import { useAuth } from "../../context/AuthContext";
 import ImageUploadField from "../../components/ImageUploadField";
 
 function CandidateProfile() {
-  const { user } = useAuth();
+  const { user, updateUserProfileImage } = useAuth();
+  const [searchParams] = useSearchParams();
+  const shouldAutoEdit = searchParams.get("edit") === "true";
+  const focusSection = searchParams.get("section") || "";
+  const skillsInputRef = useRef(null);
 
   const [profile, setProfile] = useState(null);
 
@@ -67,7 +72,7 @@ function CandidateProfile() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [savingSection, setSavingSection] = useState(false);
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(shouldAutoEdit);
 
   // Convert date into input-compatible format
   const formatDate = (date) => {
@@ -116,6 +121,7 @@ function CandidateProfile() {
           response.data;
 
         setProfile(data);
+        updateUserProfileImage(data?.profileImage || "");
 
         setFormData({
           headline: data.headline || "",
@@ -155,7 +161,19 @@ function CandidateProfile() {
     return () => {
       ignore = true;
     };
-  }, []);
+  }, [updateUserProfileImage]);
+
+  useEffect(() => {
+    if (!loading && editing && focusSection === "skills") {
+      requestAnimationFrame(() => {
+        skillsInputRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "center",
+        });
+        skillsInputRef.current?.focus();
+      });
+    }
+  }, [loading, editing, focusSection]);
 
   // Handle profile inputs
   const handleChange = (e) => {
@@ -208,6 +226,9 @@ function CandidateProfile() {
 
       if (savedProfile) {
         setProfile(savedProfile);
+        updateUserProfileImage(
+          savedProfile.profileImage ?? formData.profileImage.trim()
+        );
         setEducation(
           Array.isArray(savedProfile.education)
             ? savedProfile.education
@@ -263,6 +284,9 @@ function CandidateProfile() {
 
       if (savedProfile) {
         setProfile(savedProfile);
+        updateUserProfileImage(
+          savedProfile.profileImage ?? formData.profileImage.trim()
+        );
         setEducation(
           Array.isArray(savedProfile.education)
             ? savedProfile.education
@@ -684,6 +708,7 @@ function CandidateProfile() {
                 </label>
 
                 <input
+                  ref={skillsInputRef}
                   name="skills"
                   value={formData.skills}
                   onChange={handleChange}

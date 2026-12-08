@@ -19,6 +19,8 @@ import {
   getAdminApplications,
   getAdminConnections,
   getAdminResumes,
+  getAdminCompanies,
+  toggleCompanyVerification,
 } from "../controllers/admin.controller.js";
 
 const router = express.Router();
@@ -43,6 +45,9 @@ router.get("/audit-logs", getAuditLogs);
 router.get("/applications", getAdminApplications);
 router.get("/connections", getAdminConnections);
 router.get("/resumes", getAdminResumes);
+
+router.get("/companies", getAdminCompanies);
+router.patch("/companies/:id/verify", toggleCompanyVerification);
 
 router.get("/resume-templates", getAdminResumeTemplates);
 router.post("/resume-templates", createAdminResumeTemplate);

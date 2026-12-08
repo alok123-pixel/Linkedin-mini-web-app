@@ -1,5 +1,5 @@
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   MessageCircle,
   ThumbsUp,
@@ -18,8 +18,16 @@ import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
 import ImageUploadField from "../ImageUploadField";
 
-function PostCard({ post, onPostUpdated, onPostDeleted, onPostUnsaved }) {
+function PostCard({
+  post,
+  onPostUpdated,
+  onPostDeleted,
+  onPostUnsaved,
+  defaultShowComments = false,
+  highlighted = false,
+}) {
   const { user } = useAuth();
+  const commentsSectionRef = useRef(null);
 
   const [liked, setLiked] = useState(post.isLiked ?? false);
   const [saved, setSaved] = useState(post.isSaved ?? false);
@@ -28,7 +36,7 @@ function PostCard({ post, onPostUpdated, onPostDeleted, onPostUnsaved }) {
     post.commentsCount ?? 0
   );
 
-  const [showComments, setShowComments] = useState(false);
+  const [showComments, setShowComments] = useState(defaultShowComments);
   const [comments, setComments] = useState([]);
   const [commentText, setCommentText] = useState("");
 
@@ -40,7 +48,7 @@ function PostCard({ post, onPostUpdated, onPostDeleted, onPostUnsaved }) {
   const [likeLoading, setLikeLoading] = useState(false);
   const [saveLoading, setSaveLoading] = useState(false);
   const [commentLoading, setCommentLoading] = useState(false);
-  const [commentsLoading, setCommentsLoading] = useState(false);
+  const [commentsLoading, setCommentsLoading] = useState(defaultShowComments);
   const [editLoading, setEditLoading] = useState(false);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
@@ -67,6 +75,44 @@ function PostCard({ post, onPostUpdated, onPostDeleted, onPostUnsaved }) {
     post.content,
     post.image,
   ]);
+
+  // Auto-load comments when redirected to a post's comment section
+  useEffect(() => {
+    if (!defaultShowComments) return undefined;
+
+    let ignore = false;
+
+    const loadInitialComments = async () => {
+      try {
+        const response = await api.get(`/posts/${post._id}/comments`);
+        if (ignore) return;
+
+        const fetchedComments = response.data.comments || [];
+        setComments(fetchedComments);
+        setCommentsCount(fetchedComments.length);
+      } catch (err) {
+        if (!ignore) {
+          setError(err.response?.data?.message || "Unable to load comments.");
+        }
+      } finally {
+        if (!ignore) {
+          setCommentsLoading(false);
+          requestAnimationFrame(() => {
+            commentsSectionRef.current?.scrollIntoView({
+              behavior: "smooth",
+              block: "nearest",
+            });
+          });
+        }
+      }
+    };
+
+    loadInitialComments();
+
+    return () => {
+      ignore = true;
+    };
+  }, [defaultShowComments, post._id]);
 
   // Like / Unlike post
   const handleLike = async () => {
@@ -274,7 +320,13 @@ function PostCard({ post, onPostUpdated, onPostDeleted, onPostUnsaved }) {
   };
 
   return (
-    <article className="overflow-visible rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition-shadow duration-200 hover:shadow-md sm:p-6">
+    <article
+      className={`overflow-visible rounded-2xl border bg-white p-5 shadow-sm transition-shadow duration-200 hover:shadow-md sm:p-6 ${
+        highlighted
+          ? "border-blue-300 ring-2 ring-blue-100"
+          : "border-gray-200"
+      }`}
+    >
 
       {/* Post Header */}
       <div className="flex items-start justify-between">
@@ -434,7 +486,7 @@ function PostCard({ post, onPostUpdated, onPostDeleted, onPostUnsaved }) {
 
       {/* Comments Section */}
       {showComments && (
-        <div className="mt-4 space-y-4">
+        <div ref={commentsSectionRef} className="mt-4 space-y-4">
 
           {/* Add Comment */}
           <form onSubmit={handleComment} className="flex items-center gap-2">

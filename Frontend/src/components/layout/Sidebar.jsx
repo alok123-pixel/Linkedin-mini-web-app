@@ -1,5 +1,6 @@
 
-import { NavLink } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, NavLink } from "react-router-dom";
 import {
   UserRound,
   Users,
@@ -11,14 +12,59 @@ import {
   Bell,
   ShieldCheck,
   House,
+  Plus,
 } from "lucide-react";
 
 import { useAuth } from "../../context/AuthContext";
 import { useNotifications } from "../../context/notificationContextObject";
+import api from "../../services/api";
+import UserAvatar from "../common/UserAvatar";
 
 function Sidebar() {
   const { user } = useAuth();
   const { unreadCount } = useNotifications() || {};
+  const isCandidate = user?.role === "candidate";
+  const userId = user?.id || user?._id;
+
+  const [candidateDetails, setCandidateDetails] = useState({
+    headline: "",
+    skills: [],
+    connectionsCount: 0,
+    loaded: false,
+  });
+
+  useEffect(() => {
+    if (!isCandidate || !userId) return undefined;
+
+    let ignore = false;
+
+    const loadCandidateSummary = async () => {
+      try {
+        const response = await api.get(`/network/profile/${userId}`);
+        if (ignore) return;
+        setCandidateDetails({
+          headline: response.data?.profile?.headline || "",
+          skills: Array.isArray(response.data?.profile?.skills)
+            ? response.data.profile.skills
+            : [],
+          connectionsCount: response.data?.stats?.connectionsCount ?? 0,
+          loaded: true,
+        });
+      } catch {
+        if (!ignore) {
+          setCandidateDetails((prev) => ({ ...prev, loaded: true }));
+        }
+      }
+    };
+
+    loadCandidateSummary();
+    window.addEventListener("network:updated", loadCandidateSummary);
+
+    return () => {
+      ignore = true;
+      window.removeEventListener("network:updated", loadCandidateSummary);
+    };
+  }, [isCandidate, userId]);
 
   const profilePath =
     user?.role === "candidate"
@@ -93,8 +139,6 @@ function Sidebar() {
       : []),
   ];
 
-  const userInitial = user?.name?.charAt(0)?.toUpperCase() || "U";
-
   return (
     <aside className="w-full space-y-4">
 
@@ -113,28 +157,115 @@ function Sidebar() {
         <div className="px-5 pb-5 text-center">
 
           {/* Avatar */}
-          <div className="-mt-11 relative mx-auto flex h-20 w-20 items-center justify-center rounded-full border-4 border-white bg-blue-100 text-2xl font-bold text-blue-700 shadow-sm">
-            {userInitial}
+          <div className="-mt-11 relative mx-auto flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border-4 border-white bg-blue-100 text-2xl font-bold text-blue-700 shadow-sm">
+            <UserAvatar
+              src={user?.profileImage}
+              name={user?.name}
+              role={user?.role}
+              fallbackIconSize={28}
+            />
           </div>
 
           <h2 className="mt-3 text-base font-bold text-gray-900">
             {user?.name || "Your Name"}
           </h2>
 
-          <span className="mt-2 inline-block rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold capitalize text-blue-700">
-            {user?.role || "Member"}
-          </span>
+          {isCandidate ? (
+            <>
+              {candidateDetails.headline && (
+                <p className="mt-1 line-clamp-2 text-xs font-medium text-gray-600">
+                  {candidateDetails.headline}
+                </p>
+              )}
 
-          <p className="mt-3 break-all text-xs text-gray-500">
-            {user?.email}
-          </p>
+              <p className="mt-1.5 break-all text-xs text-gray-500">
+                {user?.email}
+              </p>
 
-          <div className="my-4 border-t border-gray-100" />
+              <div className="my-4 border-t border-gray-100" />
 
-          <div className="flex items-center justify-center gap-2 text-xs text-gray-500">
-            <Sparkles size={15} className="text-blue-500" />
-            <span>Build your professional presence</span>
-          </div>
+              <div className="space-y-3 text-left">
+                <Link
+                  to="/network"
+                  className="flex items-center justify-between rounded-xl bg-gray-50 px-3.5 py-2.5 text-xs transition hover:bg-blue-50/70"
+                >
+                  <span className="flex items-center gap-2 font-medium text-gray-600">
+                    <Users size={14} className="text-blue-600" />
+                    Connections
+                  </span>
+                  <span className="font-bold text-blue-600">
+                    {candidateDetails.loaded
+                      ? candidateDetails.connectionsCount
+                      : "—"}
+                  </span>
+                </Link>
+
+                <div className="rounded-xl bg-gray-50 p-3.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-gray-700">
+                      Skills
+                    </span>
+                    {candidateDetails.skills.length > 0 && (
+                      <Link
+                        to="/candidate/profile?edit=true&section=skills"
+                        title="Add or edit skills"
+                        aria-label="Add or edit skills"
+                        className="flex h-6 w-6 items-center justify-center rounded-full bg-white text-blue-600 shadow-sm ring-1 ring-gray-200 transition hover:bg-blue-600 hover:text-white"
+                      >
+                        <Plus size={13} />
+                      </Link>
+                    )}
+                  </div>
+
+                  {candidateDetails.skills.length > 0 ? (
+                    <div className="mt-2.5 flex flex-wrap gap-1.5">
+                      {candidateDetails.skills.slice(0, 6).map((skill, idx) => (
+                        <span
+                          key={`${skill}-${idx}`}
+                          className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-medium text-blue-700"
+                        >
+                          {skill}
+                        </span>
+                      ))}
+                      {candidateDetails.skills.length > 6 && (
+                        <Link
+                          to="/candidate/profile"
+                          className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-medium text-gray-600 ring-1 ring-gray-200 hover:text-blue-600"
+                        >
+                          +{candidateDetails.skills.length - 6} more
+                        </Link>
+                      )}
+                    </div>
+                  ) : (
+                    <Link
+                      to="/candidate/profile?edit=true&section=skills"
+                      className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-blue-300 bg-white px-3 py-2 text-xs font-semibold text-blue-600 transition hover:bg-blue-50"
+                    >
+                      <Plus size={14} />
+                      Add Skill
+                    </Link>
+                  )}
+                </div>
+              </div>
+            </>
+          ) : (
+            <>
+              <span className="mt-2 inline-block rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold capitalize text-blue-700">
+                {user?.role || "Member"}
+              </span>
+
+              <p className="mt-3 break-all text-xs text-gray-500">
+                {user?.email}
+              </p>
+
+              <div className="my-4 border-t border-gray-100" />
+
+              <div className="flex items-center justify-center gap-2 text-xs text-gray-500">
+                <Sparkles size={15} className="text-blue-500" />
+                <span>Build your professional presence</span>
+              </div>
+            </>
+          )}
 
         </div>
       </div>

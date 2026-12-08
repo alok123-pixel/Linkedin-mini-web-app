@@ -1,6 +1,7 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
   useState,
   useEffect,
@@ -59,6 +60,12 @@ export const AuthProvider = ({ children }) => {
     return response.data;
   };
 
+  const updateUserProfileImage = useCallback((profileImage) => {
+    setUser((previous) =>
+      previous ? { ...previous, profileImage: profileImage || "" } : previous
+    );
+  }, []);
+
   // Logout
   const logout = async () => {
     try {
@@ -73,6 +80,7 @@ export const AuthProvider = ({ children }) => {
       value={{
         user,
         setUser,
+        updateUserProfileImage,
         loading,
         login,
         adminLogin,

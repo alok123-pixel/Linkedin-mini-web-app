@@ -10,6 +10,7 @@ import {
   Trash2,
   Users,
 } from "lucide-react";
+import VerifiedBadge from "../common/VerifiedBadge";
 
 const STATUS_BADGE_STYLES = {
   active: "bg-emerald-50 text-emerald-700",
@@ -82,14 +83,29 @@ function JobCard({
 
           <div>
             <h3 className="text-lg font-bold text-gray-900">{job.title}</h3>
-            <p className="text-sm font-medium text-gray-600">{companyName}</p>
+            <div className="flex items-center gap-1.5">
+              <p className="text-sm font-medium text-gray-600">{companyName}</p>
+              <VerifiedBadge verified={Boolean(job.companyVerified)} />
+            </div>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {job.department && (
+            <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
+              {job.department}
+            </span>
+          )}
+
           <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold capitalize text-blue-700">
             {job.employmentType}
           </span>
+
+          {isCompanyOwner && !job.companyVerified && (
+            <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">
+              Hidden until verified
+            </span>
+          )}
 
           {isCompanyOwner && (
             <span

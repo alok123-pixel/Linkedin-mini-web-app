@@ -7,6 +7,7 @@ import CandidateProfile from './pages/candidate.jsx/CandidateProfile';
 import CompanyProfile from './pages/company/companyprofile';
 import Jobs from './pages/jobs/Jobs';
 import MyNetwork from './pages/network/MyNetwork';
+import UserProfile from './pages/network/UserProfile';
 import SavedPosts from './pages/saved/SavedPosts';
 import ResumeDashboard from './pages/resume/ResumeDashboard';
 import ResumeBuilder from './pages/resume/ResumeBuilder';
@@ -47,6 +48,7 @@ function App() {
 
        <Route element={<ProtectedRoute allowedRoles={["candidate", "company"]} />}>
          <Route path='/network' element={<MyNetwork/>} />
+         <Route path='/profile/:userId' element={<UserProfile/>} />
        </Route>
 
        <Route element={<ProtectedRoute allowedRoles={["candidate"]} />}>

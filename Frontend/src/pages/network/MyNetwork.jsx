@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import {
   Building2,
@@ -17,6 +17,7 @@ import {
 
 import Navbar from "../../components/layout/Navbar";
 import Sidebar from "../../components/layout/Sidebar";
+import VerifiedBadge from "../../components/common/VerifiedBadge";
 import api from "../../services/api";
 
 function getDisplaySubtitle(person) {
@@ -135,6 +136,7 @@ function MyNetwork() {
           error.response?.data?.message || "Unable to send request.",
       });
       await refreshAll();
+      window.dispatchEvent(new Event("network:updated"));
     } catch (error) {
       console.error("Connect error:", error);
     } finally {
@@ -156,6 +158,7 @@ function MyNetwork() {
         }
       );
       await refreshAll();
+      window.dispatchEvent(new Event("network:updated"));
     } catch (error) {
       console.error("Respond error:", error);
     } finally {
@@ -173,6 +176,7 @@ function MyNetwork() {
           error.response?.data?.message || "Unable to remove connection.",
       });
       await refreshAll();
+      window.dispatchEvent(new Event("network:updated"));
     } catch (error) {
       console.error("Remove connection error:", error);
     } finally {
@@ -268,13 +272,28 @@ function MyNetwork() {
                     className="flex flex-col justify-between rounded-2xl border border-gray-200 bg-white p-5 shadow-sm"
                   >
                     <div className="flex items-start gap-3">
-                      <PersonAvatar person={person} />
+                      <Link
+                        to={`/profile/${person._id}`}
+                        className="shrink-0 transition hover:opacity-85"
+                      >
+                        <PersonAvatar person={person} />
+                      </Link>
 
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">
-                          <h3 className="truncate font-bold text-gray-900">
-                            {getDisplayName(person)}
-                          </h3>
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            <Link
+                              to={`/profile/${person._id}`}
+                              className="truncate font-bold text-gray-900 hover:text-blue-600 hover:underline"
+                            >
+                              {getDisplayName(person)}
+                            </Link>
+                            {person.role === "company" && (
+                              <VerifiedBadge
+                                verified={Boolean(person.isVerified)}
+                              />
+                            )}
+                          </div>
                           <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-[11px] font-semibold capitalize text-gray-600">
                             {person.role}
                           </span>
@@ -394,18 +413,33 @@ function MyNetwork() {
                         className="flex flex-col justify-between gap-3 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center"
                       >
                         <div className="flex items-center gap-3">
-                          <PersonAvatar person={req.user} />
+                          <Link
+                            to={`/profile/${req.user._id}`}
+                            className="shrink-0 transition hover:opacity-85"
+                          >
+                            <PersonAvatar person={req.user} />
+                          </Link>
                           <div>
-                            <h3 className="font-semibold text-gray-900">
+                            <Link
+                              to={`/profile/${req.user._id}`}
+                              className="font-semibold text-gray-900 hover:text-blue-600 hover:underline"
+                            >
                               {getDisplayName(req.user)}
-                            </h3>
+                            </Link>
                             <p className="text-xs text-gray-500">
                               {getDisplaySubtitle(req.user)}
                             </p>
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Link
+                            to={`/profile/${req.user._id}`}
+                            className="rounded-xl border border-gray-200 px-3.5 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                          >
+                            View Profile
+                          </Link>
+
                           <button
                             type="button"
                             disabled={busyId === req._id}
@@ -450,11 +484,19 @@ function MyNetwork() {
                         className="flex flex-col justify-between gap-3 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center"
                       >
                         <div className="flex items-center gap-3">
-                          <PersonAvatar person={req.user} />
+                          <Link
+                            to={`/profile/${req.user._id}`}
+                            className="shrink-0 transition hover:opacity-85"
+                          >
+                            <PersonAvatar person={req.user} />
+                          </Link>
                           <div>
-                            <h3 className="font-semibold text-gray-900">
+                            <Link
+                              to={`/profile/${req.user._id}`}
+                              className="font-semibold text-gray-900 hover:text-blue-600 hover:underline"
+                            >
                               {getDisplayName(req.user)}
-                            </h3>
+                            </Link>
                             <p className="text-xs text-gray-500">
                               {getDisplaySubtitle(req.user)}
                             </p>
@@ -492,11 +534,19 @@ function MyNetwork() {
                   className="flex items-center justify-between gap-3 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm"
                 >
                   <div className="flex min-w-0 items-center gap-3">
-                    <PersonAvatar person={conn.user} />
+                    <Link
+                      to={`/profile/${conn.user._id}`}
+                      className="shrink-0 transition hover:opacity-85"
+                    >
+                      <PersonAvatar person={conn.user} />
+                    </Link>
                     <div className="min-w-0">
-                      <h3 className="truncate font-bold text-gray-900">
+                      <Link
+                        to={`/profile/${conn.user._id}`}
+                        className="block truncate font-bold text-gray-900 hover:text-blue-600 hover:underline"
+                      >
                         {getDisplayName(conn.user)}
-                      </h3>
+                      </Link>
                       <p className="truncate text-xs text-gray-500">
                         {getDisplaySubtitle(conn.user)}
                       </p>

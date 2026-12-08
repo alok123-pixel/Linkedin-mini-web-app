@@ -14,6 +14,7 @@ import {
 
 import Navbar from "../../components/layout/Navbar";
 import Sidebar from "../../components/layout/Sidebar";
+import VerifiedBadge from "../../components/common/VerifiedBadge";
 import JobCard from "../../components/jobs/JobCard";
 import ApplyJobModal from "../../components/jobs/ApplyJobModal";
 import PostCard from "../../components/feed/PostCard";
@@ -51,6 +52,9 @@ function PersonResultCard({ item, onConnect, connectingId, canConnect = true }) 
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-sm font-bold text-gray-900">{displayName}</h3>
+            {isCompany && (
+              <VerifiedBadge verified={Boolean(item.isVerified)} />
+            )}
             <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold capitalize text-gray-600">
               {item.role}
             </span>

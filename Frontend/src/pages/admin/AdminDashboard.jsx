@@ -2,8 +2,10 @@ import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import {
+  BadgeCheck,
   Ban,
   BriefcaseBusiness,
+  Building2,
   CheckCircle2,
   ClipboardList,
   ExternalLink,
@@ -18,6 +20,7 @@ import {
   RefreshCw,
   Search,
   ShieldCheck,
+  ShieldOff,
   Trash2,
   Users,
   X,
@@ -26,12 +29,14 @@ import {
 import Navbar from "../../components/layout/Navbar";
 import Sidebar from "../../components/layout/Sidebar";
 import TemplateFormModal from "../../components/admin/TemplateFormModal";
+import VerifiedBadge from "../../components/common/VerifiedBadge";
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
 
 const TABS = [
   { id: "overview", label: "Overview", icon: ShieldCheck },
   { id: "users", label: "Users", icon: Users },
+  { id: "companies", label: "Companies", icon: Building2 },
   { id: "posts", label: "Posts", icon: Newspaper },
   { id: "jobs", label: "Jobs", icon: BriefcaseBusiness },
   { id: "applications", label: "Applications", icon: ClipboardList },
@@ -139,6 +144,7 @@ function AdminDashboard() {
 
   const [stats, setStats] = useState(null);
   const [users, setUsers] = useState([]);
+  const [companies, setCompanies] = useState([]);
   const [posts, setPosts] = useState([]);
   const [jobs, setJobs] = useState([]);
   const [applications, setApplications] = useState([]);
@@ -155,6 +161,10 @@ function AdminDashboard() {
   const [userSearch, setUserSearch] = useState("");
   const [userRoleFilter, setUserRoleFilter] = useState("");
   const [userStatusFilter, setUserStatusFilter] = useState("");
+
+  const [companySearch, setCompanySearch] = useState("");
+  const [companyVerificationFilter, setCompanyVerificationFilter] =
+    useState("");
 
   const [postSearch, setPostSearch] = useState("");
   const [postStatusFilter, setPostStatusFilter] = useState("");
@@ -189,6 +199,16 @@ function AdminDashboard() {
             },
           });
           setUsers(response.data?.users || []);
+        } else if (tab === "companies") {
+          const response = await api.get("/admin/companies", {
+            params: {
+              ...(companySearch.trim() ? { search: companySearch.trim() } : {}),
+              ...(companyVerificationFilter
+                ? { verification: companyVerificationFilter }
+                : {}),
+            },
+          });
+          setCompanies(response.data?.companies || []);
         } else if (tab === "posts") {
           const response = await api.get("/admin/posts", {
             params: {
@@ -253,6 +273,8 @@ function AdminDashboard() {
       activeTab,
       applicationStatusFilter,
       auditTargetFilter,
+      companySearch,
+      companyVerificationFilter,
       connectionStatusFilter,
       fetchStats,
       jobSearch,
@@ -441,7 +463,11 @@ function AdminDashboard() {
                       </p>
                       <p className="mt-1 text-xs text-gray-500">
                         {stats?.users?.candidates ?? 0} candidates ·{" "}
-                        {stats?.users?.companies ?? 0} companies ·{" "}
+                        {stats?.users?.companies ?? 0} companies (
+                        <span className="font-semibold text-blue-600">
+                          {stats?.users?.verifiedCompanies ?? 0} verified
+                        </span>
+                        ) ·{" "}
                         <span className="font-semibold text-red-600">
                           {stats?.users?.restricted ?? 0} restricted
                         </span>
@@ -604,6 +630,11 @@ function AdminDashboard() {
                               <span className="text-sm font-bold text-gray-900">
                                 {item.name}
                               </span>
+                              {item.role === "company" && (
+                                <VerifiedBadge
+                                  verified={Boolean(item.isVerified)}
+                                />
+                              )}
                               <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-[11px] font-semibold capitalize text-gray-600">
                                 {item.role}
                               </span>
@@ -676,6 +707,164 @@ function AdminDashboard() {
                       );
                     })}
                   </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Companies Verification Tab */}
+          {activeTab === "companies" && (
+            <div className="space-y-4">
+              <div className="flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:flex-row">
+                <div className="flex flex-1 items-center gap-2 rounded-xl bg-gray-100 px-3 py-2">
+                  <Search size={16} className="text-gray-500" />
+                  <input
+                    type="text"
+                    value={companySearch}
+                    onChange={(event) => setCompanySearch(event.target.value)}
+                    placeholder="Search company name, email, or industry..."
+                    className="w-full bg-transparent text-sm outline-none"
+                  />
+                </div>
+                <select
+                  value={companyVerificationFilter}
+                  onChange={(event) =>
+                    setCompanyVerificationFilter(event.target.value)
+                  }
+                  className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 outline-none"
+                >
+                  <option value="">All Companies</option>
+                  <option value="verified">Verified Only</option>
+                  <option value="unverified">Pending Verification</option>
+                </select>
+              </div>
+
+              <div className="space-y-3">
+                {loading ? (
+                  <div className="flex items-center justify-center rounded-2xl border border-gray-200 bg-white py-14">
+                    <Loader2
+                      size={22}
+                      className="animate-spin text-indigo-600"
+                    />
+                  </div>
+                ) : companies.length === 0 ? (
+                  <div className="rounded-2xl border border-gray-200 bg-white py-12 text-center text-sm text-gray-500">
+                    No matching company accounts found.
+                  </div>
+                ) : (
+                  companies.map((comp) => {
+                    const companyName =
+                      comp.profile?.companyName || comp.name || "Company";
+                    const nextVerified = !comp.isVerified;
+
+                    return (
+                      <div
+                        key={comp._id}
+                        className="flex flex-col justify-between gap-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center"
+                      >
+                        <div className="flex items-start gap-3.5">
+                          <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-blue-50 text-blue-600">
+                            {comp.profile?.logo ? (
+                              <img
+                                src={comp.profile.logo}
+                                alt={companyName}
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <Building2 size={20} />
+                            )}
+                          </div>
+
+                          <div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h3 className="text-sm font-bold text-gray-900">
+                                {companyName}
+                              </h3>
+                              <VerifiedBadge
+                                verified={comp.isVerified}
+                                variant="pill"
+                                showPending
+                              />
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize ${
+                                  STATUS_BADGES[comp.status] ||
+                                  "bg-gray-100 text-gray-600"
+                                }`}
+                              >
+                                {comp.status}
+                              </span>
+                            </div>
+
+                            <p className="mt-1 text-xs text-gray-500">
+                              {comp.email}
+                              {comp.profile?.industry
+                                ? ` · ${comp.profile.industry}`
+                                : ""}
+                              {comp.profile?.location
+                                ? ` · ${comp.profile.location}`
+                                : ""}
+                            </p>
+
+                            <p className="mt-1 text-xs font-medium text-gray-600">
+                              {comp.totalJobs} job{comp.totalJobs === 1 ? "" : "s"}{" "}
+                              posted ({comp.activeJobs} active)
+                              {!comp.isVerified && comp.activeJobs > 0 && (
+                                <span className="ml-1 text-amber-700">
+                                  — hidden from candidates until verified
+                                </span>
+                              )}
+                            </p>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPendingAction({
+                              title: nextVerified
+                                ? `Verify ${companyName}`
+                                : `Remove Verification for ${companyName}`,
+                              description: nextVerified
+                                ? "Verified companies receive the Verified Badge and candidates can view and apply to their active job postings."
+                                : "Removing verification hides this company's job postings from candidates immediately.",
+                              confirmLabel: nextVerified
+                                ? "Verify Company"
+                                : "Remove Verification",
+                              danger: !nextVerified,
+                              run: async (reason) => {
+                                await api.patch(
+                                  `/admin/companies/${comp._id}/verify`,
+                                  { isVerified: nextVerified, reason }
+                                );
+                                toast.success(
+                                  nextVerified
+                                    ? `${companyName} verified!`
+                                    : `Verification removed for ${companyName}`
+                                );
+                              },
+                            })
+                          }
+                          className={`inline-flex w-fit shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+                            comp.isVerified
+                              ? "bg-amber-50 text-amber-700 hover:bg-amber-100"
+                              : "bg-blue-600 text-white hover:bg-blue-700"
+                          }`}
+                        >
+                          {comp.isVerified ? (
+                            <>
+                              <ShieldOff size={14} />
+                              Unverify
+                            </>
+                          ) : (
+                            <>
+                              <BadgeCheck size={15} />
+                              Verify Company
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    );
+                  })
                 )}
               </div>
             </div>
@@ -901,15 +1090,22 @@ function AdminDashboard() {
                               {job.status}
                             </span>
                           </div>
-                          <p className="mt-1 text-xs text-gray-500">
-                            {job.companyProfile?.companyName ||
-                              job.company?.name ||
-                              "Company"}{" "}
-                            · {job.location} ·{" "}
+                          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-gray-500">
+                            <span>
+                              {job.companyProfile?.companyName ||
+                                job.company?.name ||
+                                "Company"}
+                            </span>
+                            <VerifiedBadge
+                              verified={Boolean(job.company?.isVerified)}
+                              variant="pill"
+                              showPending
+                            />
+                            <span>· {job.location} ·</span>
                             <span className="capitalize">
                               {job.employmentType}
                             </span>
-                          </p>
+                          </div>
                         </div>
 
                         <div className="flex shrink-0 items-center gap-2">

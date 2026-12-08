@@ -6,6 +6,7 @@ import {
   sendConnectionRequest,
   respondToRequest,
   removeConnection,
+  getUserProfileDetails,
 } from "../controllers/network.controller.js";
 import { protect, authorize } from "../middlewares/auth.middleware.js";
 
@@ -15,6 +16,7 @@ const router = express.Router();
 router.use(protect, authorize("candidate", "company"));
 
 router.get("/people", getPeople);
+router.get("/profile/:userId", getUserProfileDetails);
 router.get("/connections", getMyConnections);
 router.get("/requests", getPendingRequests);
 router.post("/request/:userId", sendConnectionRequest);

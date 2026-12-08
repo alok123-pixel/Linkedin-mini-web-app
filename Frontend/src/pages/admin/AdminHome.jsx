@@ -19,13 +19,16 @@ import {
 import {
   Activity,
   ArrowRight,
+  BadgeCheck,
   BriefcaseBusiness,
   ClipboardList,
   FileText,
+  Filter,
   Handshake,
   Loader2,
   Newspaper,
   RefreshCw,
+  RotateCcw,
   ShieldCheck,
   Users,
 } from "lucide-react";
@@ -43,27 +46,92 @@ const STATUS_BADGES = {
   rejected: "bg-red-50 text-red-600",
 };
 
+const PERIOD_OPTIONS = [
+  { value: "day", label: "Days" },
+  { value: "week", label: "Week" },
+  { value: "month", label: "Month" },
+  { value: "year", label: "Year" },
+];
+
+const RANGE_OPTIONS = [
+  { value: "7d", label: "7D" },
+  { value: "14d", label: "14D" },
+  { value: "30d", label: "30D" },
+  { value: "90d", label: "90D" },
+];
+
+const ACTIVITY_SERIES = [
+  { key: "all", label: "All" },
+  { key: "users", label: "Users" },
+  { key: "posts", label: "Posts" },
+  { key: "jobs", label: "Jobs" },
+  { key: "applications", label: "Applications" },
+];
+
+function getActivityChartTitle(period, range) {
+  if (period === "week") return "Weekly Platform Activity (Last 8 Weeks)";
+  if (period === "month") return "Monthly Platform Activity (Last 12 Months)";
+  if (period === "year") return "Yearly Platform Activity (Last 5 Years)";
+  return `Last ${range.replace("d", "")} Days Platform Activity`;
+}
+
 function AdminHome() {
   const [analytics, setAnalytics] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  const loadAnalytics = useCallback(async (isManualRefresh = false) => {
-    if (isManualRefresh) {
-      setRefreshing(true);
-    }
-    try {
-      const response = await api.get("/admin/analytics");
-      setAnalytics(response.data);
-    } catch (error) {
-      toast.error(
-        error.response?.data?.message || "Failed to load live analytics."
-      );
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
+  // Chart Filters
+  const [period, setPeriod] = useState("day");
+  const [range, setRange] = useState("7d");
+  const [roleFilter, setRoleFilter] = useState("");
+  const [jobStatusFilter, setJobStatusFilter] = useState("");
+  const [verifiedOnly, setVerifiedOnly] = useState(false);
+  const [activityMetric, setActivityMetric] = useState("all");
+
+  const hasActiveFilters =
+    period !== "day" ||
+    range !== "7d" ||
+    Boolean(roleFilter) ||
+    Boolean(jobStatusFilter) ||
+    verifiedOnly ||
+    activityMetric !== "all";
+
+  const handleResetFilters = () => {
+    setPeriod("day");
+    setRange("7d");
+    setRoleFilter("");
+    setJobStatusFilter("");
+    setVerifiedOnly(false);
+    setActivityMetric("all");
+  };
+
+  const loadAnalytics = useCallback(
+    async (isManualRefresh = false) => {
+      if (isManualRefresh) {
+        setRefreshing(true);
+      }
+      try {
+        const response = await api.get("/admin/analytics", {
+          params: {
+            period,
+            range,
+            ...(roleFilter ? { role: roleFilter } : {}),
+            ...(jobStatusFilter ? { jobStatus: jobStatusFilter } : {}),
+            ...(verifiedOnly ? { verifiedOnly: "true" } : {}),
+          },
+        });
+        setAnalytics(response.data);
+      } catch (error) {
+        toast.error(
+          error.response?.data?.message || "Failed to load live analytics."
+        );
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [period, range, roleFilter, jobStatusFilter, verifiedOnly]
+  );
 
   useEffect(() => {
     let ignore = false;
@@ -179,6 +247,14 @@ function AdminHome() {
                 </button>
 
                 <Link
+                  to="/admin?tab=companies"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2 text-xs font-semibold text-blue-700 transition hover:bg-blue-100"
+                >
+                  <BadgeCheck size={14} />
+                  Verify Companies
+                </Link>
+
+                <Link
                   to="/admin"
                   className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700"
                 >
@@ -186,6 +262,106 @@ function AdminHome() {
                   Manage &amp; Moderate
                 </Link>
               </div>
+            </div>
+
+            {/* Chart Filters Bar */}
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-500">
+                  <Filter size={13} />
+                  Filters:
+                </span>
+
+                {/* Period Granularity Pills (Days / Week / Month / Year) */}
+                <div className="flex items-center rounded-xl bg-gray-100 p-1">
+                  {PERIOD_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setPeriod(opt.value)}
+                      className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                        period === opt.value
+                          ? "bg-white text-indigo-600 shadow-xs"
+                          : "text-gray-600 hover:text-gray-900"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Day Window Pills (shown when Days granularity is active) */}
+                {period === "day" && (
+                  <div className="flex items-center rounded-xl bg-gray-100 p-1">
+                    {RANGE_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => setRange(opt.value)}
+                        className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                          range === opt.value
+                            ? "bg-white text-blue-600 shadow-xs"
+                            : "text-gray-600 hover:text-gray-900"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {/* Role Filter */}
+                <select
+                  value={roleFilter}
+                  onChange={(event) => setRoleFilter(event.target.value)}
+                  aria-label="Filter users by role"
+                  className="rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 outline-none focus:border-blue-500"
+                >
+                  <option value="">All Roles</option>
+                  <option value="candidate">Candidates</option>
+                  <option value="company">Companies</option>
+                  <option value="admin">Admins</option>
+                </select>
+
+                {/* Job Status Filter */}
+                <select
+                  value={jobStatusFilter}
+                  onChange={(event) => setJobStatusFilter(event.target.value)}
+                  aria-label="Filter jobs by status"
+                  className="rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 outline-none focus:border-blue-500"
+                >
+                  <option value="">All Job Status</option>
+                  <option value="active">Active Jobs</option>
+                  <option value="draft">Draft Jobs</option>
+                  <option value="closed">Closed Jobs</option>
+                  <option value="restricted">Restricted Jobs</option>
+                </select>
+
+                {/* Verified Companies Toggle */}
+                <button
+                  type="button"
+                  onClick={() => setVerifiedOnly((prev) => !prev)}
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                    verifiedOnly
+                      ? "border-blue-300 bg-blue-50 text-blue-700"
+                      : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
+                  }`}
+                >
+                  <BadgeCheck size={13} />
+                  Verified Companies Only
+                </button>
+              </div>
+
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={handleResetFilters}
+                  className="inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-gray-500 transition hover:bg-gray-100 hover:text-gray-800"
+                >
+                  <RotateCcw size={13} />
+                  Reset
+                </button>
+              )}
             </div>
           </div>
 
@@ -231,16 +407,36 @@ function AdminHome() {
                 })}
               </div>
 
-              {/* Row 1: 7-Day Activity Area Chart + User Role Donut */}
+              {/* Row 1: Activity Area Chart + User Role Donut */}
               <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
                 <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm lg:col-span-8">
-                  <div className="mb-4">
-                    <h2 className="text-sm font-bold text-gray-900">
-                      7-Day Platform Activity
-                    </h2>
-                    <p className="text-xs text-gray-500">
-                      Daily new users, posts, jobs, and job applications
-                    </p>
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-sm font-bold text-gray-900">
+                        {getActivityChartTitle(period, range)}
+                      </h2>
+                      <p className="text-xs text-gray-500">
+                        New users, posts, jobs, and job applications grouped by{" "}
+                        {period}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1 rounded-xl bg-gray-100 p-1">
+                      {ACTIVITY_SERIES.map((series) => (
+                        <button
+                          key={series.key}
+                          type="button"
+                          onClick={() => setActivityMetric(series.key)}
+                          className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                            activityMetric === series.key
+                              ? "bg-white text-blue-600 shadow-xs"
+                              : "text-gray-600 hover:text-gray-900"
+                          }`}
+                        >
+                          {series.label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
 
                   <div className="h-72 w-full">
@@ -263,42 +459,54 @@ function AdminHome() {
                         />
                         <Tooltip />
                         <Legend wrapperStyle={{ fontSize: "12px" }} />
-                        <Area
-                          type="monotone"
-                          dataKey="users"
-                          name="Users"
-                          stroke="#2563EB"
-                          fill="#2563EB"
-                          fillOpacity={0.14}
-                          strokeWidth={2}
-                        />
-                        <Area
-                          type="monotone"
-                          dataKey="posts"
-                          name="Posts"
-                          stroke="#6366F1"
-                          fill="#6366F1"
-                          fillOpacity={0.12}
-                          strokeWidth={2}
-                        />
-                        <Area
-                          type="monotone"
-                          dataKey="jobs"
-                          name="Jobs"
-                          stroke="#10B981"
-                          fill="#10B981"
-                          fillOpacity={0.12}
-                          strokeWidth={2}
-                        />
-                        <Area
-                          type="monotone"
-                          dataKey="applications"
-                          name="Applications"
-                          stroke="#F59E0B"
-                          fill="#F59E0B"
-                          fillOpacity={0.12}
-                          strokeWidth={2}
-                        />
+                        {(activityMetric === "all" ||
+                          activityMetric === "users") && (
+                          <Area
+                            type="monotone"
+                            dataKey="users"
+                            name="Users"
+                            stroke="#2563EB"
+                            fill="#2563EB"
+                            fillOpacity={0.14}
+                            strokeWidth={2}
+                          />
+                        )}
+                        {(activityMetric === "all" ||
+                          activityMetric === "posts") && (
+                          <Area
+                            type="monotone"
+                            dataKey="posts"
+                            name="Posts"
+                            stroke="#6366F1"
+                            fill="#6366F1"
+                            fillOpacity={0.12}
+                            strokeWidth={2}
+                          />
+                        )}
+                        {(activityMetric === "all" ||
+                          activityMetric === "jobs") && (
+                          <Area
+                            type="monotone"
+                            dataKey="jobs"
+                            name="Jobs"
+                            stroke="#10B981"
+                            fill="#10B981"
+                            fillOpacity={0.12}
+                            strokeWidth={2}
+                          />
+                        )}
+                        {(activityMetric === "all" ||
+                          activityMetric === "applications") && (
+                          <Area
+                            type="monotone"
+                            dataKey="applications"
+                            name="Applications"
+                            stroke="#F59E0B"
+                            fill="#F59E0B"
+                            fillOpacity={0.12}
+                            strokeWidth={2}
+                          />
+                        )}
                       </AreaChart>
                     </ResponsiveContainer>
                   </div>

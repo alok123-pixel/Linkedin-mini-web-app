@@ -45,8 +45,8 @@ app.get('/', (req,res)=>{
 app.use('/api/auth', authRoutes);
 app.use('/api/candidates',candidateRoutes);
 app.use('/api/companies',companyRoutes);
-app.use('/api/posts',postRoutes);
 app.use('/api/posts', savedPostRoutes);
+app.use('/api/posts',postRoutes);
 app.use('/api/posts', likeRoutes);
 app.use('/api/posts',commentRoutes)
 app.use('/api/jobs', jobRoutes);

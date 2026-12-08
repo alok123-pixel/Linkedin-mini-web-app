@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { X, Save } from "lucide-react";
+import { DEPARTMENT_GROUPS } from "./jobConstants";
 
 const EMPLOYMENT_TYPES = [
   { value: "full-time", label: "Full-time" },
@@ -18,6 +19,7 @@ function buildInitialState(job) {
   return {
     title: job?.title || "",
     location: job?.location || "",
+    department: job?.department || "Software & Web Development",
     employmentType: job?.employmentType || "full-time",
     openings: job?.openings || 1,
     salaryMin: job?.salary?.min ?? "",
@@ -47,6 +49,7 @@ function JobFormModal({ job, saving, onClose, onSubmit }) {
     onSubmit({
       title: formData.title.trim(),
       location: formData.location.trim(),
+      department: formData.department,
       employmentType: formData.employmentType,
       openings: Number(formData.openings) || 1,
       salary: {
@@ -116,7 +119,29 @@ function JobFormModal({ job, saving, onClose, onSubmit }) {
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1.5 block text-sm font-semibold text-gray-700">
+                Department
+              </label>
+              <select
+                name="department"
+                value={formData.department}
+                onChange={handleChange}
+                className="w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm outline-none focus:border-blue-500"
+              >
+                {DEPARTMENT_GROUPS.map((group) => (
+                  <optgroup key={group.label} label={group.label}>
+                    {group.options.map((dept) => (
+                      <option key={dept} value={dept}>
+                        {dept}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+            </div>
+
             <div>
               <label className="mb-1.5 block text-sm font-semibold text-gray-700">
                 Employment Type
@@ -134,7 +159,9 @@ function JobFormModal({ job, saving, onClose, onSubmit }) {
                 ))}
               </select>
             </div>
+          </div>
 
+          <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1.5 block text-sm font-semibold text-gray-700">
                 Openings

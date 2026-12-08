@@ -4,7 +4,11 @@ import { Bell, CheckCheck, Loader2 } from "lucide-react";
 import toast from "react-hot-toast";
 
 import { useNotifications } from "../../context/notificationContextObject";
-import { formatTimeAgo, getNotificationMeta } from "./notificationMeta";
+import {
+  formatTimeAgo,
+  getNotificationMeta,
+  getNotificationTarget,
+} from "./notificationMeta";
 
 function NotificationBell() {
   const [open, setOpen] = useState(false);
@@ -69,7 +73,7 @@ function NotificationBell() {
     } catch {
       // Ignore read failure during navigation
     }
-    navigate(item.link || "/feed");
+    navigate(getNotificationTarget(item));
   };
 
   const handleMarkAllRead = async () => {

@@ -1,7 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
-import { BriefcaseBusiness, ExternalLink, FileText, Loader2, Plus, Search } from "lucide-react";
+import {
+  BriefcaseBusiness,
+  ExternalLink,
+  FileText,
+  Loader2,
+  MapPin,
+  Plus,
+  RotateCcw,
+  Search,
+} from "lucide-react";
 
 import Navbar from "../../components/layout/Navbar";
 import Sidebar from "../../components/layout/Sidebar";
@@ -9,6 +18,10 @@ import JobCard from "../../components/jobs/JobCard";
 import JobFormModal from "../../components/jobs/JobFormModal";
 import ApplyJobModal from "../../components/jobs/ApplyJobModal";
 import ApplicantsModal from "../../components/jobs/ApplicantsModal";
+import {
+  DEPARTMENT_GROUPS,
+  SALARY_FILTER_OPTIONS,
+} from "../../components/jobs/jobConstants";
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
 
@@ -38,6 +51,24 @@ function Jobs() {
 
   const [search, setSearch] = useState(urlSearch);
   const [employmentType, setEmploymentType] = useState("");
+  const [locationFilter, setLocationFilter] = useState("");
+  const [departmentFilter, setDepartmentFilter] = useState("");
+  const [minSalaryFilter, setMinSalaryFilter] = useState("");
+
+  const hasActiveJobFilters =
+    Boolean(search.trim()) ||
+    Boolean(employmentType) ||
+    Boolean(locationFilter.trim()) ||
+    Boolean(departmentFilter) ||
+    Boolean(minSalaryFilter);
+
+  const handleClearFilters = () => {
+    setSearch("");
+    setEmploymentType("");
+    setLocationFilter("");
+    setDepartmentFilter("");
+    setMinSalaryFilter("");
+  };
 
   useEffect(() => {
     if (urlSearch) {
@@ -63,10 +94,19 @@ function Jobs() {
     const params = {};
     if (search.trim()) params.search = search.trim();
     if (employmentType) params.employmentType = employmentType;
+    if (locationFilter.trim()) params.location = locationFilter.trim();
+    if (departmentFilter) params.department = departmentFilter;
+    if (minSalaryFilter) params.minSalary = minSalaryFilter;
 
     const response = await api.get("/jobs", { params });
     setJobs(response.data.jobs || []);
-  }, [search, employmentType]);
+  }, [
+    search,
+    employmentType,
+    locationFilter,
+    departmentFilter,
+    minSalaryFilter,
+  ]);
 
   const fetchCompanyJobs = useCallback(async () => {
     const response = await api.get("/jobs/my");
@@ -87,6 +127,9 @@ function Jobs() {
           const params = {};
           if (search.trim()) params.search = search.trim();
           if (employmentType) params.employmentType = employmentType;
+          if (locationFilter.trim()) params.location = locationFilter.trim();
+          if (departmentFilter) params.department = departmentFilter;
+          if (minSalaryFilter) params.minSalary = minSalaryFilter;
           const response = await api.get("/jobs", { params });
           if (!ignore) setJobs(response.data.jobs || []);
         } else if (activeTab === "my-jobs" && isCompany) {
@@ -112,7 +155,16 @@ function Jobs() {
     return () => {
       ignore = true;
     };
-  }, [activeTab, search, employmentType, isCompany, isCandidate]);
+  }, [
+    activeTab,
+    search,
+    employmentType,
+    locationFilter,
+    departmentFilter,
+    minSalaryFilter,
+    isCompany,
+    isCandidate,
+  ]);
 
   const handleSaveJob = async (payload) => {
     try {
@@ -133,7 +185,10 @@ function Jobs() {
 
       setShowJobForm(false);
       setEditingJob(null);
-      await fetchCompanyJobs();
+      await Promise.all([
+        fetchCompanyJobs(),
+        activeTab === "browse" ? fetchBrowseJobs() : Promise.resolve(),
+      ]);
     } catch (error) {
       console.error("Save job error:", error);
     } finally {
@@ -285,31 +340,99 @@ function Jobs() {
             </div>
           </div>
 
-          {/* Search & Filter (Browse tab) */}
+          {/* Search & Multi-Filter Bar (Browse tab) */}
           {activeTab === "browse" && (
-            <div className="flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:flex-row">
-              <div className="flex flex-1 items-center gap-2 rounded-xl bg-gray-100 px-3.5 py-2.5">
-                <Search size={17} className="text-gray-500" />
-                <input
-                  type="text"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search by job title, location, or skill..."
-                  className="w-full bg-transparent text-sm text-gray-700 outline-none placeholder:text-gray-500"
-                />
+            <div className="space-y-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="flex items-center gap-2 rounded-xl bg-gray-100 px-3.5 py-2.5">
+                  <Search size={17} className="shrink-0 text-gray-500" />
+                  <input
+                    type="text"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Search by job title, skill, or keyword..."
+                    className="w-full bg-transparent text-sm text-gray-700 outline-none placeholder:text-gray-500"
+                  />
+                </div>
+
+                <div className="flex items-center gap-2 rounded-xl bg-gray-100 px-3.5 py-2.5">
+                  <MapPin size={17} className="shrink-0 text-gray-500" />
+                  <input
+                    type="text"
+                    value={locationFilter}
+                    onChange={(e) => setLocationFilter(e.target.value)}
+                    placeholder="Filter by location (e.g. Bengaluru, Remote)..."
+                    className="w-full bg-transparent text-sm text-gray-700 outline-none placeholder:text-gray-500"
+                  />
+                </div>
               </div>
 
-              <select
-                value={employmentType}
-                onChange={(e) => setEmploymentType(e.target.value)}
-                className="rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 outline-none focus:border-blue-500"
-              >
-                <option value="">All Types</option>
-                <option value="full-time">Full-time</option>
-                <option value="part-time">Part-time</option>
-                <option value="internship">Internship</option>
-                <option value="contract">Contract</option>
-              </select>
+              <div className="flex flex-wrap items-center gap-3">
+                <select
+                  value={departmentFilter}
+                  onChange={(e) => setDepartmentFilter(e.target.value)}
+                  aria-label="Filter by department"
+                  className="min-w-[200px] flex-1 rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm font-medium text-gray-700 outline-none focus:border-blue-500"
+                >
+                  <option value="">All Departments (IT &amp; Non-IT)</option>
+                  {DEPARTMENT_GROUPS.map((group) => (
+                    <optgroup key={group.label} label={group.label}>
+                      {group.options.map((dept) => (
+                        <option key={dept} value={dept}>
+                          {dept}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
+
+                <select
+                  value={minSalaryFilter}
+                  onChange={(e) => setMinSalaryFilter(e.target.value)}
+                  aria-label="Filter by minimum salary"
+                  className="rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm font-medium text-gray-700 outline-none focus:border-blue-500"
+                >
+                  {SALARY_FILTER_OPTIONS.map((opt) => (
+                    <option key={opt.value || "any"} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  value={employmentType}
+                  onChange={(e) => setEmploymentType(e.target.value)}
+                  aria-label="Filter by employment type"
+                  className="rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm font-medium text-gray-700 outline-none focus:border-blue-500"
+                >
+                  <option value="">All Types</option>
+                  <option value="full-time">Full-time</option>
+                  <option value="part-time">Part-time</option>
+                  <option value="internship">Internship</option>
+                  <option value="contract">Contract</option>
+                </select>
+
+                {hasActiveJobFilters && (
+                  <button
+                    type="button"
+                    onClick={handleClearFilters}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 px-3.5 py-2.5 text-xs font-semibold text-gray-600 transition hover:bg-gray-50 hover:text-gray-900"
+                  >
+                    <RotateCcw size={14} />
+                    Reset
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {isCompany &&
+            (activeTab === "my-jobs" || activeTab === "browse") &&
+            !user?.isVerified && (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3.5 text-xs leading-relaxed text-amber-800 shadow-sm">
+              <strong>Pending Admin Verification:</strong> You can post and
+              manage jobs here, but candidates can only view and apply to your
+              job postings after an admin verifies your company account.
             </div>
           )}
 
@@ -430,10 +553,14 @@ function Jobs() {
           ) : (
             <div className="rounded-2xl border border-gray-200 bg-white p-12 text-center shadow-sm">
               <p className="text-base font-semibold text-gray-800">
-                No active jobs found
+                {isCompany && !hasActiveJobFilters
+                  ? "No active job posts for your company yet"
+                  : "No active jobs found"}
               </p>
               <p className="mt-1 text-sm text-gray-500">
-                Try adjusting your search or filter criteria.
+                {isCompany && !hasActiveJobFilters
+                  ? 'Click "Post a Job" or check Manage Jobs for draft or closed listings.'
+                  : "Try adjusting your search or filter criteria."}
               </p>
             </div>
           )}

@@ -36,6 +36,42 @@ const companyProfileSchema = new mongoose.Schema(
       trim: true,
     },
 
+    locationDetails: {
+      addressLine: {
+        type: String,
+        trim: true,
+        default: "",
+      },
+      city: {
+        type: String,
+        trim: true,
+        default: "",
+      },
+      state: {
+        type: String,
+        trim: true,
+        default: "",
+      },
+      country: {
+        type: String,
+        trim: true,
+        default: "",
+      },
+      postalCode: {
+        type: String,
+        trim: true,
+        default: "",
+      },
+      latitude: {
+        type: Number,
+        default: null,
+      },
+      longitude: {
+        type: Number,
+        default: null,
+      },
+    },
+
     logo: {
       type: String,
     },

@@ -35,6 +35,13 @@ const jobSchema = new mongoose.Schema(
       required: true
     },
 
+    department: {
+      type: String,
+      trim: true,
+      default: "Software & Web Development",
+      index: true
+    },
+
     salary: {
       min: Number,
       max: Number,

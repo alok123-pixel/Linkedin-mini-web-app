@@ -1,4 +1,5 @@
 
+import mongoose from "mongoose";
 import Post from "../models/post.model.js";
 import { enrichPostsWithEngagement } from "../utils/postEnrichment.js";
 import { uploadBufferToImageKit } from "../utils/imageUpload.js";
@@ -87,6 +88,47 @@ export const getAllPosts = async (req, res, next) => {
         hasNextPage: page < totalPages,
         hasPrevPage: page > 1,
       },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+
+// GET SINGLE ACTIVE POST BY ID
+export const getPostById = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid post ID",
+      });
+    }
+
+    const post = await Post.findOne({
+      _id: id,
+      status: "active",
+    })
+      .populate("author", "name email role")
+      .lean();
+
+    if (!post) {
+      return res.status(404).json({
+        success: false,
+        message: "Post not found or unavailable",
+      });
+    }
+
+    const [enrichedPost] = await enrichPostsWithEngagement(
+      [post],
+      req.user._id
+    );
+
+    return res.status(200).json({
+      success: true,
+      post: enrichedPost,
     });
   } catch (error) {
     next(error);

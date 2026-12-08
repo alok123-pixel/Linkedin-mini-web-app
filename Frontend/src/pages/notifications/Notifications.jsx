@@ -9,6 +9,7 @@ import { useNotifications } from "../../context/notificationContextObject";
 import {
   formatTimeAgo,
   getNotificationMeta,
+  getNotificationTarget,
 } from "../../components/notifications/notificationMeta";
 
 function Notifications() {
@@ -48,7 +49,7 @@ function Notifications() {
     } catch {
       // Ignore read error when navigating
     }
-    navigate(item.link || "/feed");
+    navigate(getNotificationTarget(item));
   };
 
   const handleMarkRead = async (event, id) => {

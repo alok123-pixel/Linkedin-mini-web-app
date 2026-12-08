@@ -36,7 +36,7 @@ export const addComment = async(req,res,next)=>{
        actor: req.user._id,
        type: "comment",
        message: `${req.user.name} commented on your post`,
-       link: "/feed",
+       link: `/feed?postId=${post._id}&openComments=true`,
        entityType: "post",
        entityId: post._id,
      });

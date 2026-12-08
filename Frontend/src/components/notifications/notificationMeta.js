@@ -1,4 +1,5 @@
 import {
+  BadgeCheck,
   BriefcaseBusiness,
   CheckCircle2,
   Heart,
@@ -38,6 +39,11 @@ const TYPE_META = {
     badgeClass: "bg-emerald-50 text-emerald-600",
     label: "Application update",
   },
+  company_verification: {
+    icon: BadgeCheck,
+    badgeClass: "bg-blue-50 text-blue-600",
+    label: "Company verification",
+  },
 };
 
 export function getNotificationMeta(type) {
@@ -66,4 +72,42 @@ export function formatTimeAgo(dateValue) {
   if (diffDays < 7) return `${diffDays}d ago`;
 
   return new Date(dateValue).toLocaleDateString();
+}
+
+export function getNotificationTarget(item) {
+  if (!item) return "/feed";
+
+  if (
+    item.type === "connection_request" ||
+    item.type === "connection_accepted"
+  ) {
+    const actorId =
+      typeof item.actor === "object" && item.actor?._id
+        ? item.actor._id
+        : item.actor;
+
+    if (actorId) {
+      return `/profile/${encodeURIComponent(actorId)}`;
+    }
+  }
+
+  if (
+    (item.type === "comment" ||
+      item.type === "like" ||
+      item.entityType === "post") &&
+    item.entityId
+  ) {
+    const postId =
+      typeof item.entityId === "object" && item.entityId?._id
+        ? item.entityId._id
+        : item.entityId;
+
+    if (postId) {
+      return item.type === "comment"
+        ? `/feed?postId=${encodeURIComponent(postId)}&openComments=true`
+        : `/feed?postId=${encodeURIComponent(postId)}`;
+    }
+  }
+
+  return item.link || "/feed";
 }

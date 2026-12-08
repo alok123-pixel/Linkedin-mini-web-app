@@ -3,6 +3,8 @@ import User from "../models/user.model.js";
 import Connection from "../models/connection.model.js";
 import CandidateProfile from "../models/candidateprofile.model.js";
 import CompanyProfile from "../models/companyprofile.model.js";
+import Post from "../models/post.model.js";
+import Job from "../models/job/job.model.js";
 import { createNotification } from "../utils/createNotification.js";
 
 async function loadProfilesMap(users) {
@@ -47,7 +49,7 @@ export const getPeople = async (req, res, next) => {
     }
 
     const users = await User.find(filter)
-      .select("name email role")
+      .select("name email role isVerified")
       .sort({ createdAt: -1 })
       .limit(50)
       .lean();
@@ -113,8 +115,8 @@ export const getMyConnections = async (req, res, next) => {
       status: "accepted",
       $or: [{ requester: req.user._id }, { recipient: req.user._id }],
     })
-      .populate("requester", "name email role")
-      .populate("recipient", "name email role")
+      .populate("requester", "name email role isVerified")
+      .populate("recipient", "name email role isVerified")
       .sort({ updatedAt: -1 })
       .lean();
 
@@ -161,11 +163,11 @@ export const getPendingRequests = async (req, res, next) => {
   try {
     const [incomingRaw, outgoingRaw] = await Promise.all([
       Connection.find({ recipient: req.user._id, status: "pending" })
-        .populate("requester", "name email role")
+        .populate("requester", "name email role isVerified")
         .sort({ createdAt: -1 })
         .lean(),
       Connection.find({ requester: req.user._id, status: "pending" })
-        .populate("recipient", "name email role")
+        .populate("recipient", "name email role isVerified")
         .sort({ createdAt: -1 })
         .lean(),
     ]);
@@ -269,7 +271,7 @@ export const sendConnectionRequest = async (req, res, next) => {
         actor: req.user._id,
         type: "connection_request",
         message: `${req.user.name} sent you a connection request`,
-        link: "/network",
+        link: `/profile/${req.user._id}`,
         entityType: "connection",
         entityId: existing._id,
       });
@@ -292,7 +294,7 @@ export const sendConnectionRequest = async (req, res, next) => {
       actor: req.user._id,
       type: "connection_request",
       message: `${req.user.name} sent you a connection request`,
-      link: "/network",
+      link: `/profile/${req.user._id}`,
       entityType: "connection",
       entityId: connection._id,
     });
@@ -359,7 +361,7 @@ export const respondToRequest = async (req, res, next) => {
         actor: req.user._id,
         type: "connection_accepted",
         message: `${req.user.name} accepted your connection request`,
-        link: "/network",
+        link: `/profile/${req.user._id}`,
         entityType: "connection",
         entityId: connection._id,
       });
@@ -415,6 +417,134 @@ export const removeConnection = async (req, res, next) => {
     return res.status(200).json({
       success: true,
       message: "Connection removed",
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// GET PUBLIC PROFILE DETAILS + CONNECTION STATS FOR A CANDIDATE OR COMPANY
+export const getUserProfileDetails = async (req, res, next) => {
+  try {
+    const { userId } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(userId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid user ID",
+      });
+    }
+
+    const targetUser = await User.findOne({
+      _id: userId,
+      status: "active",
+      role: { $in: ["candidate", "company"] },
+    })
+      .select("name email role isVerified verifiedAt createdAt")
+      .lean();
+
+    if (!targetUser) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found",
+      });
+    }
+
+    const myId = req.user._id.toString();
+    const isSelf = targetUser._id.toString() === myId;
+
+    const [
+      profile,
+      targetAcceptedConnections,
+      myAcceptedConnections,
+      directConnection,
+      postsCount,
+      activeJobs,
+    ] = await Promise.all([
+      targetUser.role === "candidate"
+        ? CandidateProfile.findOne({ user: targetUser._id }).lean()
+        : CompanyProfile.findOne({ user: targetUser._id }).lean(),
+      Connection.find({
+        status: "accepted",
+        $or: [{ requester: targetUser._id }, { recipient: targetUser._id }],
+      })
+        .select("requester recipient")
+        .lean(),
+      isSelf
+        ? Promise.resolve([])
+        : Connection.find({
+            status: "accepted",
+            $or: [{ requester: req.user._id }, { recipient: req.user._id }],
+          })
+            .select("requester recipient")
+            .lean(),
+      isSelf
+        ? Promise.resolve(null)
+        : Connection.findOne({
+            $or: [
+              { requester: req.user._id, recipient: targetUser._id },
+              { requester: targetUser._id, recipient: req.user._id },
+            ],
+          }).lean(),
+      Post.countDocuments({ author: targetUser._id, status: "active" }),
+      targetUser.role === "company" && (targetUser.isVerified || isSelf)
+        ? Job.find({ company: targetUser._id, status: "active" })
+            .select("title location employmentType department createdAt")
+            .sort({ createdAt: -1 })
+            .limit(6)
+            .lean()
+        : Promise.resolve([]),
+    ]);
+
+    const extractPeerIds = (rows, ownerId) =>
+      new Set(
+        rows.map((conn) =>
+          conn.requester.toString() === ownerId
+            ? conn.recipient.toString()
+            : conn.requester.toString()
+        )
+      );
+
+    const targetPeerIds = extractPeerIds(
+      targetAcceptedConnections,
+      targetUser._id.toString()
+    );
+
+    let mutualConnectionsCount = 0;
+    if (!isSelf) {
+      const myPeerIds = extractPeerIds(myAcceptedConnections, myId);
+      targetPeerIds.forEach((peerId) => {
+        if (myPeerIds.has(peerId)) mutualConnectionsCount += 1;
+      });
+    }
+
+    let connectionStatus = isSelf ? "self" : "none";
+    if (!isSelf && directConnection) {
+      if (directConnection.status === "accepted") {
+        connectionStatus = "connected";
+      } else if (directConnection.status === "pending") {
+        connectionStatus =
+          directConnection.requester.toString() === myId
+            ? "pending_sent"
+            : "pending_received";
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      user: targetUser,
+      profile: profile || null,
+      stats: {
+        connectionsCount: targetAcceptedConnections.length,
+        mutualConnectionsCount,
+        postsCount,
+        activeJobsCount: activeJobs.length,
+      },
+      connection: {
+        connectionId: directConnection?._id || null,
+        connectionStatus,
+      },
+      activeJobs,
     });
   } catch (error) {
     next(error);

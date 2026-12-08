@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import Job from "../models/job/job.model.js";
 import CompanyProfile from "../models/companyprofile.model.js";
 import Application from "../models/application/application.model.js";
+import User from "../models/user.model.js";
 
 const ALLOWED_EMPLOYMENT_TYPES = [
   "full-time",
@@ -11,6 +12,10 @@ const ALLOWED_EMPLOYMENT_TYPES = [
 ];
 
 const COMPANY_EDITABLE_STATUSES = ["draft", "active", "closed"];
+
+function escapeRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
 
 function parseSkills(skills) {
   if (Array.isArray(skills)) {
@@ -57,26 +62,33 @@ async function enrichJobs(jobs, user) {
 
   const jobIds = jobs.map((job) => job._id);
 
-  const [companyProfiles, applicantCounts, candidateApps] = await Promise.all([
-    CompanyProfile.find({ user: { $in: companyIds } })
-      .select("user companyName logo industry location")
-      .lean(),
-    Application.aggregate([
-      { $match: { job: { $in: jobIds } } },
-      { $group: { _id: "$job", count: { $sum: 1 } } },
-    ]),
-    user?.role === "candidate"
-      ? Application.find({
-          job: { $in: jobIds },
-          candidate: user._id,
-        })
-          .select("job status")
-          .lean()
-      : Promise.resolve([]),
-  ]);
+  const [companyProfiles, companyUsers, applicantCounts, candidateApps] =
+    await Promise.all([
+      CompanyProfile.find({ user: { $in: companyIds } })
+        .select("user companyName logo industry location")
+        .lean(),
+      User.find({ _id: { $in: companyIds } })
+        .select("isVerified")
+        .lean(),
+      Application.aggregate([
+        { $match: { job: { $in: jobIds } } },
+        { $group: { _id: "$job", count: { $sum: 1 } } },
+      ]),
+      user?.role === "candidate"
+        ? Application.find({
+            job: { $in: jobIds },
+            candidate: user._id,
+          })
+            .select("job status")
+            .lean()
+        : Promise.resolve([]),
+    ]);
 
   const companyProfileMap = new Map(
     companyProfiles.map((cp) => [cp.user.toString(), cp])
+  );
+  const companyVerifiedMap = new Map(
+    companyUsers.map((cu) => [cu._id.toString(), Boolean(cu.isVerified)])
   );
   const applicantCountMap = new Map(
     applicantCounts.map((item) => [item._id.toString(), item.count])
@@ -94,6 +106,7 @@ async function enrichJobs(jobs, user) {
 
     return {
       ...job,
+      companyVerified: companyVerifiedMap.get(companyId) || false,
       companyProfile: companyProfileMap.get(companyId) || null,
       applicantsCount: applicantCountMap.get(jobId) || 0,
       hasApplied: candidateAppMap.has(jobId),
@@ -110,6 +123,7 @@ export const createJob = async (req, res, next) => {
       description,
       location,
       employmentType,
+      department,
       salary,
       experience,
       skills,
@@ -146,6 +160,7 @@ export const createJob = async (req, res, next) => {
       description: description.trim(),
       location: location.trim(),
       employmentType,
+      department: department?.trim() || "Software & Web Development",
       skills: parseSkills(skills),
       openings: Math.max(1, parseInt(openings, 10) || 1),
       status: jobStatus,
@@ -184,6 +199,20 @@ export const getAllJobs = async (req, res, next) => {
     const skip = (page - 1) * limit;
 
     const filter = { status: "active" };
+    const andConditions = [];
+
+    // Companies on the job board only see their own active job posts;
+    // candidates and other non-admin users only see active jobs from admin-verified active companies.
+    if (req.user.role === "company") {
+      filter.company = req.user._id;
+    } else if (req.user.role !== "admin") {
+      const verifiedCompanyIds = await User.find({
+        role: "company",
+        status: "active",
+        isVerified: true,
+      }).distinct("_id");
+      filter.company = { $in: verifiedCompanyIds };
+    }
 
     if (
       req.query.employmentType &&
@@ -192,13 +221,48 @@ export const getAllJobs = async (req, res, next) => {
       filter.employmentType = req.query.employmentType;
     }
 
+    if (req.query.department && req.query.department.trim()) {
+      filter.department = new RegExp(
+        `^${escapeRegex(req.query.department.trim())}$`,
+        "i"
+      );
+    }
+
+    if (req.query.location && req.query.location.trim()) {
+      filter.location = new RegExp(escapeRegex(req.query.location.trim()), "i");
+    }
+
+    const minSalary = Number(req.query.minSalary);
+    if (!Number.isNaN(minSalary) && minSalary > 0) {
+      andConditions.push({
+        $or: [
+          { "salary.max": { $gte: minSalary } },
+          { "salary.min": { $gte: minSalary } },
+        ],
+      });
+    }
+
+    const maxSalary = Number(req.query.maxSalary);
+    if (!Number.isNaN(maxSalary) && maxSalary > 0) {
+      andConditions.push({
+        "salary.min": { $lte: maxSalary },
+      });
+    }
+
     if (req.query.search && req.query.search.trim()) {
-      const regex = new RegExp(req.query.search.trim(), "i");
-      filter.$or = [
-        { title: regex },
-        { location: regex },
-        { skills: regex },
-      ];
+      const regex = new RegExp(escapeRegex(req.query.search.trim()), "i");
+      andConditions.push({
+        $or: [
+          { title: regex },
+          { location: regex },
+          { department: regex },
+          { skills: regex },
+        ],
+      });
+    }
+
+    if (andConditions.length > 0) {
+      filter.$and = andConditions;
     }
 
     const [jobs, totalJobs] = await Promise.all([
@@ -260,7 +324,7 @@ export const getJobById = async (req, res, next) => {
     }
 
     const job = await Job.findById(id)
-      .populate("company", "name email role")
+      .populate("company", "name email role isVerified")
       .lean();
 
     if (!job) {
@@ -275,6 +339,14 @@ export const getJobById = async (req, res, next) => {
       return res.status(403).json({
         success: false,
         message: "This job is not available",
+      });
+    }
+
+    if (!job.company?.isVerified && !isOwner && req.user.role !== "admin") {
+      return res.status(403).json({
+        success: false,
+        message:
+          "This job is from a company pending admin verification and is not available yet",
       });
     }
 
@@ -329,6 +401,7 @@ export const updateJob = async (req, res, next) => {
       description,
       location,
       employmentType,
+      department,
       salary,
       experience,
       skills,
@@ -375,6 +448,10 @@ export const updateJob = async (req, res, next) => {
         });
       }
       job.employmentType = employmentType;
+    }
+
+    if (department !== undefined) {
+      job.department = department?.trim() || "Other";
     }
 
     if (status !== undefined) {

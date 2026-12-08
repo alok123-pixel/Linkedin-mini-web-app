@@ -3,7 +3,38 @@ import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
 import User from "../../models/user.model.js";
+import CandidateProfile from "../../models/candidateprofile.model.js";
+import CompanyProfile from "../../models/companyprofile.model.js";
 import { sendEmail } from "../../utils/sendEmail.js";
+
+const getUserProfileImage = async (user) => {
+  if (!user?._id) return "";
+
+  if (user.role === "candidate") {
+    const profile = await CandidateProfile.findOne({ user: user._id })
+      .select("profileImage")
+      .lean();
+    return profile?.profileImage || "";
+  }
+
+  if (user.role === "company") {
+    const profile = await CompanyProfile.findOne({ user: user._id })
+      .select("logo")
+      .lean();
+    return profile?.logo || "";
+  }
+
+  return "";
+};
+
+const buildAuthUserPayload = async (user) => ({
+  id: user._id,
+  name: user.name,
+  email: user.email,
+  role: user.role,
+  isVerified: Boolean(user.isVerified),
+  profileImage: await getUserProfileImage(user),
+});
 
 // Generate access and refresh tokens
 const generateTokens = (user) => {
@@ -108,6 +139,7 @@ export const register = async (req, res, next) => {
         name: user.name,
         email: user.email,
         role: user.role,
+        isVerified: Boolean(user.isVerified),
       },
     });
   } catch (error) {
@@ -186,12 +218,7 @@ const authenticateUser = async (
     return res.status(200).json({
       success: true,
       message: "Login successful",
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-      },
+      user: await buildAuthUserPayload(user),
     });
   } catch (error) {
     next(error);
@@ -213,18 +240,15 @@ export const adminLogin = (req, res, next) =>
   });
 
 // GET CURRENT USER
-export const getCurrentUser = (req, res) => {
-  const { _id, name, email, role } = req.user;
-
-  return res.status(200).json({
-    success: true,
-    user: {
-      id: _id,
-      name,
-      email,
-      role,
-    },
-  });
+export const getCurrentUser = async (req, res, next) => {
+  try {
+    return res.status(200).json({
+      success: true,
+      user: await buildAuthUserPayload(req.user),
+    });
+  } catch (error) {
+    next(error);
+  }
 };
 
 // REFRESH ACCESS TOKEN

@@ -1,5 +1,7 @@
 
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { ArrowLeft } from "lucide-react";
 
 import Navbar from "../../components/layout/Navbar";
 import Sidebar from "../../components/layout/Sidebar";
@@ -9,31 +11,82 @@ import PostCard from "../../components/feed/PostCard";
 import api from "../../services/api";
 
 function Feed() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const focusedPostId = searchParams.get("postId") || "";
+  const shouldOpenComments = searchParams.get("openComments") === "true";
+
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  // Fetch posts from backend
+  // Fetch all feed posts or single focused post from notification
   const fetchPosts = useCallback(async () => {
     try {
+      const response = focusedPostId
+        ? await api.get(`/posts/${focusedPostId}`)
+        : await api.get("/posts");
+
       setError("");
-
-      const response = await api.get("/posts");
-
-      setPosts(response.data.posts || []);
+      setPosts(
+        focusedPostId
+          ? response.data.post
+            ? [response.data.post]
+            : []
+          : response.data.posts || []
+      );
     } catch (error) {
+      setPosts([]);
       setError(
         error.response?.data?.message || "Unable to load posts."
       );
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [focusedPostId]);
+
+  const handleShowAllPosts = () => {
+    setLoading(true);
+    setSearchParams({});
+  };
 
   // Fetch posts when Feed component loads
   useEffect(() => {
-    fetchPosts();
-  }, [fetchPosts]);
+    let ignore = false;
+
+    const loadPosts = async () => {
+      try {
+        const response = focusedPostId
+          ? await api.get(`/posts/${focusedPostId}`)
+          : await api.get("/posts");
+
+        if (ignore) return;
+        setError("");
+        setPosts(
+          focusedPostId
+            ? response.data.post
+              ? [response.data.post]
+              : []
+            : response.data.posts || []
+        );
+      } catch (error) {
+        if (ignore) return;
+        setPosts([]);
+        setError(
+          error.response?.data?.message || "Unable to load posts."
+        );
+      } finally {
+        if (!ignore) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadPosts();
+
+    return () => {
+      ignore = true;
+    };
+  }, [focusedPostId]);
 
   // Update post after editing
   const handlePostUpdated = (updatedPost) => {
@@ -70,18 +123,42 @@ function Feed() {
         <div className="min-w-0 space-y-5 md:col-span-8 lg:col-span-6">
 
           {/* Create Post */}
-          <PostComposer onPostCreated={fetchPosts} />
+          {!focusedPostId && <PostComposer onPostCreated={fetchPosts} />}
 
           {/* Feed Heading */}
-          <div className="flex items-center justify-between">
-            <h2 className="text-xl font-bold text-gray-800">
-              Your Feed
-            </h2>
+          {focusedPostId ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blue-200 bg-blue-50/70 px-4 py-3">
+              <div>
+                <h2 className="text-sm font-bold text-gray-900">
+                  {shouldOpenComments
+                    ? "Post Comments"
+                    : "Selected Post"}
+                </h2>
+                <p className="text-xs text-gray-600">
+                  Opened from your notification
+                </p>
+              </div>
 
-            <span className="text-sm text-gray-500">
-              Latest posts
-            </span>
-          </div>
+              <button
+                type="button"
+                onClick={handleShowAllPosts}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-white px-3.5 py-2 text-xs font-semibold text-blue-700 transition hover:bg-blue-50"
+              >
+                <ArrowLeft size={14} />
+                View All Posts
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center justify-between">
+              <h2 className="text-xl font-bold text-gray-800">
+                Your Feed
+              </h2>
+
+              <span className="text-sm text-gray-500">
+                Latest posts
+              </span>
+            </div>
+          )}
 
           {/* Loading */}
           {loading && (
@@ -110,20 +187,34 @@ function Feed() {
           {!loading && !error && posts.length === 0 && (
             <div className="rounded-2xl border border-gray-200 bg-white p-8 text-center shadow-sm">
               <h3 className="font-semibold text-gray-700">
-                No posts yet
+                {focusedPostId ? "Post not found or unavailable" : "No posts yet"}
               </h3>
 
               <p className="mt-2 text-sm text-gray-500">
-                Be the first to share something with your network!
+                {focusedPostId
+                  ? "This post may have been removed or is no longer active."
+                  : "Be the first to share something with your network!"}
               </p>
+
+              {focusedPostId && (
+                <button
+                  type="button"
+                  onClick={handleShowAllPosts}
+                  className="mt-4 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+                >
+                  Back to Feed
+                </button>
+              )}
             </div>
           )}
 
           {/* Display Posts */}
           {!loading && !error && posts.map((post) => (
             <PostCard
-              key={post._id}
+              key={`${post._id}-${focusedPostId && shouldOpenComments ? "comments" : "post"}`}
               post={post}
+              defaultShowComments={Boolean(focusedPostId && shouldOpenComments)}
+              highlighted={Boolean(focusedPostId)}
               onPostUpdated={handlePostUpdated}
               onPostDeleted={handlePostDeleted}
             />

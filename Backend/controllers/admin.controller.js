@@ -11,6 +11,7 @@ import ResumeTemplate from "../models/resume/resumeTemplate.model.js";
 import AuditLog from "../models/audit/audit.model.js";
 import CompanyProfile from "../models/companyprofile.model.js";
 import Connection from "../models/connection.model.js";
+import { createNotification } from "../utils/createNotification.js";
 
 function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -45,6 +46,7 @@ export const getAdminStats = async (req, res, next) => {
       totalUsers,
       candidatesCount,
       companiesCount,
+      verifiedCompanies,
       restrictedUsers,
       totalPosts,
       restrictedPosts,
@@ -60,6 +62,7 @@ export const getAdminStats = async (req, res, next) => {
       User.countDocuments(),
       User.countDocuments({ role: "candidate" }),
       User.countDocuments({ role: "company" }),
+      User.countDocuments({ role: "company", isVerified: true }),
       User.countDocuments({ status: "restricted" }),
       Post.countDocuments(),
       Post.countDocuments({ status: "restricted" }),
@@ -80,6 +83,8 @@ export const getAdminStats = async (req, res, next) => {
           total: totalUsers,
           candidates: candidatesCount,
           companies: companiesCount,
+          verifiedCompanies,
+          unverifiedCompanies: Math.max(0, companiesCount - verifiedCompanies),
           restricted: restrictedUsers,
         },
         posts: {
@@ -367,7 +372,7 @@ export const getAdminJobs = async (req, res, next) => {
     }
 
     const jobs = await Job.find(filter)
-      .populate("company", "name email")
+      .populate("company", "name email isVerified")
       .sort({ createdAt: -1 })
       .limit(100)
       .lean();
@@ -759,44 +764,202 @@ export const deleteAdminResumeTemplate = async (req, res, next) => {
 };
 
 // LIVE ANALYTICS & CHART DATA FOR ADMIN HOME
-export const getAdminAnalytics = async (req, res, next) => {
-  try {
-    const now = new Date();
-    const startDate = new Date(
-      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 6)
+const ALLOWED_RANGES = new Set([7, 14, 30, 90]);
+const ALLOWED_PERIODS = new Set(["day", "week", "month", "year"]);
+
+function getIsoWeekKey(date) {
+  const utc = new Date(
+    Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())
+  );
+  const dayNum = utc.getUTCDay() || 7;
+  utc.setUTCDate(utc.getUTCDate() + 4 - dayNum);
+  const isoYear = utc.getUTCFullYear();
+  const yearStart = new Date(Date.UTC(isoYear, 0, 1));
+  const isoWeek = Math.ceil(((utc - yearStart) / 86400000 + 1) / 7);
+  return `${isoYear}-W${String(isoWeek).padStart(2, "0")}`;
+}
+
+function buildTimeBuckets(period, days, now) {
+  const buckets = [];
+  const bucketMap = new Map();
+  let startDate;
+  let dateFormat;
+
+  if (period === "week") {
+    dateFormat = "%G-W%V";
+    const dayNum = now.getUTCDay() || 7;
+    const currentMonday = new Date(
+      Date.UTC(
+        now.getUTCFullYear(),
+        now.getUTCMonth(),
+        now.getUTCDate() - (dayNum - 1)
+      )
     );
+    const totalWeeks = 8;
+    startDate = new Date(currentMonday);
+    startDate.setUTCDate(currentMonday.getUTCDate() - (totalWeeks - 1) * 7);
 
-    const dayBuckets = [];
-    const bucketMap = new Map();
-
-    for (let i = 0; i < 7; i += 1) {
+    for (let i = 0; i < totalWeeks; i += 1) {
       const d = new Date(startDate);
-      d.setUTCDate(startDate.getUTCDate() + i);
-      const isoDate = d.toISOString().slice(0, 10);
-      const label = d.toLocaleDateString("en-US", {
+      d.setUTCDate(startDate.getUTCDate() + i * 7);
+      const key = getIsoWeekKey(d);
+      const shortDate = d.toLocaleDateString("en-US", {
         month: "short",
         day: "numeric",
         timeZone: "UTC",
       });
       const entry = {
-        date: isoDate,
+        date: key,
+        label: `W${key.split("-W")[1]} (${shortDate})`,
+        users: 0,
+        posts: 0,
+        jobs: 0,
+        applications: 0,
+      };
+      buckets.push(entry);
+      bucketMap.set(key, entry);
+    }
+  } else if (period === "month") {
+    dateFormat = "%Y-%m";
+    const totalMonths = 12;
+    startDate = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - (totalMonths - 1), 1)
+    );
+
+    for (let i = 0; i < totalMonths; i += 1) {
+      const d = new Date(
+        Date.UTC(startDate.getUTCFullYear(), startDate.getUTCMonth() + i, 1)
+      );
+      const key = d.toISOString().slice(0, 7);
+      const label = d.toLocaleDateString("en-US", {
+        month: "short",
+        year: "2-digit",
+        timeZone: "UTC",
+      });
+      const entry = {
+        date: key,
         label,
         users: 0,
         posts: 0,
         jobs: 0,
         applications: 0,
       };
-      dayBuckets.push(entry);
-      bucketMap.set(isoDate, entry);
+      buckets.push(entry);
+      bucketMap.set(key, entry);
     }
+  } else if (period === "year") {
+    dateFormat = "%Y";
+    const totalYears = 5;
+    const startYear = now.getUTCFullYear() - (totalYears - 1);
+    startDate = new Date(Date.UTC(startYear, 0, 1));
 
-    const groupByDay = (Model) =>
+    for (let i = 0; i < totalYears; i += 1) {
+      const key = String(startYear + i);
+      const entry = {
+        date: key,
+        label: key,
+        users: 0,
+        posts: 0,
+        jobs: 0,
+        applications: 0,
+      };
+      buckets.push(entry);
+      bucketMap.set(key, entry);
+    }
+  } else {
+    dateFormat = "%Y-%m-%d";
+    startDate = new Date(
+      Date.UTC(
+        now.getUTCFullYear(),
+        now.getUTCMonth(),
+        now.getUTCDate() - (days - 1)
+      )
+    );
+
+    for (let i = 0; i < days; i += 1) {
+      const d = new Date(startDate);
+      d.setUTCDate(startDate.getUTCDate() + i);
+      const key = d.toISOString().slice(0, 10);
+      const label = d.toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        timeZone: "UTC",
+      });
+      const entry = {
+        date: key,
+        label,
+        users: 0,
+        posts: 0,
+        jobs: 0,
+        applications: 0,
+      };
+      buckets.push(entry);
+      bucketMap.set(key, entry);
+    }
+  }
+
+  return { startDate, dateFormat, buckets, bucketMap };
+}
+
+export const getAdminAnalytics = async (req, res, next) => {
+  try {
+    const rawPeriod = String(req.query.period || "day").toLowerCase();
+    const period = ALLOWED_PERIODS.has(rawPeriod) ? rawPeriod : "day";
+
+    const parsedDays = Number.parseInt(
+      String(req.query.range || "7d").replace(/d$/i, ""),
+      10
+    );
+    const days = ALLOWED_RANGES.has(parsedDays) ? parsedDays : 7;
+
+    const roleFilter = ["candidate", "company", "admin"].includes(
+      req.query.role
+    )
+      ? req.query.role
+      : "";
+    const jobStatusFilter = ["active", "draft", "closed", "restricted"].includes(
+      req.query.jobStatus
+    )
+      ? req.query.jobStatus
+      : "";
+    const verifiedOnly = req.query.verifiedOnly === "true";
+
+    const now = new Date();
+    const {
+      startDate,
+      dateFormat,
+      buckets: dayBuckets,
+      bucketMap,
+    } = buildTimeBuckets(period, days, now);
+
+    const verifiedCompanyIds = verifiedOnly
+      ? await User.find({
+          role: "company",
+          isVerified: true,
+        }).distinct("_id")
+      : null;
+
+    const userMatch = roleFilter ? { role: roleFilter } : {};
+    const jobMatch = {
+      ...(jobStatusFilter ? { status: jobStatusFilter } : {}),
+      ...(verifiedCompanyIds ? { company: { $in: verifiedCompanyIds } } : {}),
+    };
+
+    const verifiedJobIds =
+      verifiedCompanyIds || jobStatusFilter
+        ? await Job.find(jobMatch).distinct("_id")
+        : null;
+    const applicationMatch = verifiedJobIds
+      ? { job: { $in: verifiedJobIds } }
+      : {};
+
+    const groupByPeriod = (Model, extraMatch = {}) =>
       Model.aggregate([
-        { $match: { createdAt: { $gte: startDate } } },
+        { $match: { createdAt: { $gte: startDate }, ...extraMatch } },
         {
           $group: {
             _id: {
-              $dateToString: { format: "%Y-%m-%d", date: "$createdAt" },
+              $dateToString: { format: dateFormat, date: "$createdAt" },
             },
             count: { $sum: 1 },
           },
@@ -807,6 +970,7 @@ export const getAdminAnalytics = async (req, res, next) => {
       totalUsers,
       candidatesCount,
       companiesCount,
+      verifiedCompanies,
       restrictedUsers,
       totalPosts,
       restrictedPosts,
@@ -828,39 +992,47 @@ export const getAdminAnalytics = async (req, res, next) => {
       recentApplications,
       recentAuditLogs,
     ] = await Promise.all([
-      User.countDocuments(),
+      User.countDocuments(userMatch),
       User.countDocuments({ role: "candidate" }),
       User.countDocuments({ role: "company" }),
-      User.countDocuments({ status: "restricted" }),
+      User.countDocuments({ role: "company", isVerified: true }),
+      User.countDocuments({ ...userMatch, status: "restricted" }),
       Post.countDocuments(),
       Post.countDocuments({ status: "restricted" }),
-      Job.countDocuments(),
-      Job.countDocuments({ status: "active" }),
-      Application.countDocuments(),
+      Job.countDocuments(jobMatch),
+      Job.countDocuments({ ...jobMatch, status: "active" }),
+      Application.countDocuments(applicationMatch),
       Connection.countDocuments({ status: "accepted" }),
       Resume.countDocuments(),
       ResumeTemplate.countDocuments({ isActive: true }),
-      groupByDay(User),
-      groupByDay(Post),
-      groupByDay(Job),
-      groupByDay(Application),
-      User.aggregate([{ $group: { _id: "$role", count: { $sum: 1 } } }]),
+      groupByPeriod(User, userMatch),
+      groupByPeriod(Post),
+      groupByPeriod(Job, jobMatch),
+      groupByPeriod(Application, applicationMatch),
+      User.aggregate([
+        ...(Object.keys(userMatch).length ? [{ $match: userMatch }] : []),
+        { $group: { _id: "$role", count: { $sum: 1 } } },
+      ]),
       Application.aggregate([
+        ...(Object.keys(applicationMatch).length
+          ? [{ $match: applicationMatch }]
+          : []),
         { $group: { _id: "$status", count: { $sum: 1 } } },
       ]),
       Job.aggregate([
+        ...(Object.keys(jobMatch).length ? [{ $match: jobMatch }] : []),
         { $group: { _id: "$employmentType", count: { $sum: 1 } } },
       ]),
       Resume.aggregate([
         { $group: { _id: "$template", count: { $sum: 1 } } },
         { $sort: { count: -1 } },
       ]),
-      User.find()
-        .select("name email role status createdAt")
+      User.find(userMatch)
+        .select("name email role status isVerified createdAt")
         .sort({ createdAt: -1 })
         .limit(5)
         .lean(),
-      Application.find()
+      Application.find(applicationMatch)
         .populate("candidate", "name")
         .populate("job", "title")
         .sort({ createdAt: -1 })
@@ -940,10 +1112,18 @@ export const getAdminAnalytics = async (req, res, next) => {
     return res.status(200).json({
       success: true,
       generatedAt: new Date().toISOString(),
+      filters: {
+        period,
+        range: `${days}d`,
+        role: roleFilter,
+        jobStatus: jobStatusFilter,
+        verifiedOnly,
+      },
       summary: {
         totalUsers,
         candidatesCount,
         companiesCount,
+        verifiedCompanies,
         restrictedUsers,
         activePosts: totalPosts - restrictedPosts,
         totalPosts,
@@ -1045,6 +1225,163 @@ export const getAdminResumes = async (req, res, next) => {
     return res.status(200).json({
       success: true,
       resumes,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// LIST ALL COMPANIES WITH PROFILE & JOB COUNTS FOR VERIFICATION
+export const getAdminCompanies = async (req, res, next) => {
+  try {
+    const filter = { role: "company" };
+    const search = String(req.query.search || "").trim();
+    const verification = String(req.query.verification || "").trim();
+
+    if (verification === "verified") {
+      filter.isVerified = true;
+    } else if (verification === "unverified") {
+      filter.isVerified = { $ne: true };
+    }
+
+    const companies = await User.find(filter)
+      .select("-password -refreshTokenHash")
+      .sort({ createdAt: -1 })
+      .limit(100)
+      .lean();
+
+    const companyIds = companies.map((c) => c._id);
+
+    const [profiles, jobStats] = await Promise.all([
+      companyIds.length
+        ? CompanyProfile.find({ user: { $in: companyIds } }).lean()
+        : Promise.resolve([]),
+      companyIds.length
+        ? Job.aggregate([
+            { $match: { company: { $in: companyIds } } },
+            {
+              $group: {
+                _id: "$company",
+                totalJobs: { $sum: 1 },
+                activeJobs: {
+                  $sum: { $cond: [{ $eq: ["$status", "active"] }, 1, 0] },
+                },
+              },
+            },
+          ])
+        : Promise.resolve([]),
+    ]);
+
+    const profileMap = new Map(profiles.map((p) => [p.user.toString(), p]));
+    const jobStatMap = new Map(jobStats.map((s) => [s._id.toString(), s]));
+
+    let enriched = companies.map((comp) => {
+      const idStr = comp._id.toString();
+      const stats = jobStatMap.get(idStr) || { totalJobs: 0, activeJobs: 0 };
+      return {
+        ...comp,
+        isVerified: Boolean(comp.isVerified),
+        profile: profileMap.get(idStr) || null,
+        totalJobs: stats.totalJobs,
+        activeJobs: stats.activeJobs,
+      };
+    });
+
+    if (search) {
+      const regex = new RegExp(escapeRegex(search), "i");
+      enriched = enriched.filter(
+        (comp) =>
+          regex.test(comp.name || "") ||
+          regex.test(comp.email || "") ||
+          regex.test(comp.profile?.companyName || "") ||
+          regex.test(comp.profile?.industry || "")
+      );
+    }
+
+    return res.status(200).json({
+      success: true,
+      companies: enriched,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// VERIFY OR UNVERIFY A COMPANY (Admin only)
+export const toggleCompanyVerification = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { isVerified, reason = "" } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid company ID",
+      });
+    }
+
+    if (typeof isVerified !== "boolean") {
+      return res.status(400).json({
+        success: false,
+        message: "isVerified must be a boolean",
+      });
+    }
+
+    const companyUser = await User.findOne({
+      _id: id,
+      role: "company",
+    }).select("-password");
+
+    if (!companyUser) {
+      return res.status(404).json({
+        success: false,
+        message: "Company account not found",
+      });
+    }
+
+    const previousVerified = Boolean(companyUser.isVerified);
+    companyUser.isVerified = isVerified;
+    companyUser.verifiedAt = isVerified ? new Date() : null;
+    companyUser.verifiedBy = isVerified ? req.user._id : null;
+    await companyUser.save();
+
+    await recordAuditLog({
+      actor: req.user._id,
+      action: isVerified ? "COMPANY_VERIFIED" : "COMPANY_UNVERIFIED",
+      targetType: "user",
+      targetId: companyUser._id,
+      reason,
+      metadata: {
+        email: companyUser.email,
+        previousVerified,
+        newVerified: isVerified,
+      },
+    });
+
+    await createNotification({
+      recipient: companyUser._id,
+      actor: req.user._id,
+      type: "company_verification",
+      message: isVerified
+        ? "Your company is now verified! Candidates can view and apply to your job postings."
+        : "Your company verification was removed by Admin. Your job postings are hidden from candidates.",
+      link: "/company/profile",
+      entityType: "job",
+      entityId: companyUser._id,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: isVerified
+        ? "Company verified successfully"
+        : "Company verification removed",
+      company: {
+        _id: companyUser._id,
+        name: companyUser.name,
+        email: companyUser.email,
+        isVerified: companyUser.isVerified,
+        verifiedAt: companyUser.verifiedAt,
+      },
     });
   } catch (error) {
     next(error);

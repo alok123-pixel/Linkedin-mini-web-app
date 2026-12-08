@@ -27,12 +27,27 @@ export const applyToJob = async (req, res, next) => {
       });
     }
 
-    const job = await Job.findById(jobId);
+    const job = await Job.findById(jobId).populate(
+      "company",
+      "role status isVerified"
+    );
 
     if (!job) {
       return res.status(404).json({
         success: false,
         message: "Job not found",
+      });
+    }
+
+    if (
+      !job.company ||
+      job.company.status !== "active" ||
+      !job.company.isVerified
+    ) {
+      return res.status(403).json({
+        success: false,
+        message:
+          "Only jobs from admin-verified companies are accepting applications",
       });
     }
 
@@ -116,7 +131,7 @@ export const applyToJob = async (req, res, next) => {
     });
 
     await createNotification({
-      recipient: job.company,
+      recipient: job.company._id || job.company,
       actor: req.user._id,
       type: "job_applied",
       message: `${req.user.name} applied for ${job.title}`,
@@ -205,7 +220,7 @@ export const getJobApplications = async (req, res, next) => {
       });
     }
 
-    const job = await Job.findById(jobId);
+    const job = await Job.findById(jobId).select("company");
 
     if (!job) {
       return res.status(404).json({
@@ -214,7 +229,8 @@ export const getJobApplications = async (req, res, next) => {
       });
     }
 
-    if (job.company.toString() !== req.user._id.toString()) {
+    const jobCompanyId = job.company?._id?.toString() || job.company?.toString();
+    if (jobCompanyId !== req.user._id.toString()) {
       return res.status(403).json({
         success: false,
         message: "You can only view applications for your own jobs",

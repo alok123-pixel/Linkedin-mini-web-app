@@ -16,6 +16,7 @@ import { useAuth } from "../../context/AuthContext";
 import brighterLogo from "../../assets/brighter-logo.png";
 import NotificationBell from "../notifications/NotificationBell";
 import NavbarSearch from "../search/NavbarSearch";
+import UserAvatar from "../common/UserAvatar";
 
 const Navbar = () => {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -103,20 +104,51 @@ const Navbar = () => {
 
           <NotificationBell />
 
-          <div className="hidden items-center gap-2.5 border-l border-gray-200 pl-3 sm:flex lg:pl-4">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-100 font-semibold text-blue-600">
-              {user?.name?.charAt(0)?.toUpperCase() || <UserRound size={19} />}
-            </div>
+          {profilePath ? (
+            <Link
+              to={profilePath}
+              className="flex items-center gap-2.5 sm:border-l sm:border-gray-200 sm:pl-3 lg:pl-4"
+              title="View profile"
+            >
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-blue-100 font-semibold text-blue-600 ring-1 ring-gray-200">
+                <UserAvatar
+                  src={user?.profileImage}
+                  name={user?.name}
+                  role={user?.role}
+                  fallbackIconSize={19}
+                />
+              </div>
 
-            <div className="hidden xl:block">
-              <p className="max-w-28 truncate text-sm font-semibold text-gray-800">
-                {user?.name || "User"}
-              </p>
-              <p className="text-xs capitalize text-gray-500">
-                {user?.role || "Member"}
-              </p>
+              <div className="hidden xl:block">
+                <p className="max-w-28 truncate text-sm font-semibold text-gray-800">
+                  {user?.name || "User"}
+                </p>
+                <p className="text-xs capitalize text-gray-500">
+                  {user?.role || "Member"}
+                </p>
+              </div>
+            </Link>
+          ) : (
+            <div className="hidden items-center gap-2.5 border-l border-gray-200 pl-3 sm:flex lg:pl-4">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-blue-100 font-semibold text-blue-600 ring-1 ring-gray-200">
+                <UserAvatar
+                  src={user?.profileImage}
+                  name={user?.name}
+                  role={user?.role}
+                  fallbackIconSize={19}
+                />
+              </div>
+
+              <div className="hidden xl:block">
+                <p className="max-w-28 truncate text-sm font-semibold text-gray-800">
+                  {user?.name || "User"}
+                </p>
+                <p className="text-xs capitalize text-gray-500">
+                  {user?.role || "Member"}
+                </p>
+              </div>
             </div>
-          </div>
+          )}
 
           <button
             onClick={handleLogout}

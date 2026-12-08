@@ -22,6 +22,7 @@ const notificationSchema = new mongoose.Schema(
         "connection_accepted",
         "job_applied",
         "application_status",
+        "company_verification",
       ],
       required: true,
     },
