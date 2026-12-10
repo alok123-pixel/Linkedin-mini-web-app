@@ -5,7 +5,6 @@ import { ArrowLeft } from "lucide-react";
 
 import Navbar from "../../components/layout/Navbar";
 import Sidebar from "../../components/layout/Sidebar";
-import PostComposer from "../../components/feed/PostComposer";
 import PostCard from "../../components/feed/PostCard";
 
 import api from "../../services/api";
@@ -82,9 +81,11 @@ function Feed() {
     };
 
     loadPosts();
+    window.addEventListener("post:created", loadPosts);
 
     return () => {
       ignore = true;
+      window.removeEventListener("post:created", loadPosts);
     };
   }, [focusedPostId]);
 
@@ -121,9 +122,6 @@ function Feed() {
 
         {/* Main Feed */}
         <div className="min-w-0 space-y-5 md:col-span-8 lg:col-span-6">
-
-          {/* Create Post */}
-          {!focusedPostId && <PostComposer onPostCreated={fetchPosts} />}
 
           {/* Feed Heading */}
           {focusedPostId ? (

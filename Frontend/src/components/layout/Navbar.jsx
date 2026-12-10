@@ -150,13 +150,16 @@ const Navbar = () => {
             </div>
           )}
 
-          <button
-            onClick={handleLogout}
-            className="hidden items-center gap-2 rounded-lg border border-gray-300 px-3.5 py-2 text-sm font-medium text-gray-700 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-600 sm:flex"
-          >
-            <LogOut size={16} />
-            Logout
-          </button>
+          <div className="logout-beam hidden rounded-lg bg-gray-300 transition hover:bg-indigo-200 sm:flex">
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="flex items-center gap-2 rounded-[6.5px] bg-white px-3.5 py-2 text-sm font-medium text-gray-700 transition hover:bg-indigo-50 hover:text-indigo-600"
+            >
+              <LogOut size={16} />
+              Logout
+            </button>
+          </div>
 
           {/* Mobile Menu Button */}
           <button
@@ -189,13 +192,16 @@ const Navbar = () => {
             </NavLink>
           ))}
 
-          <button
-            onClick={handleLogout}
-            className="mt-2 flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium text-indigo-600 hover:bg-indigo-50"
-          >
-            <LogOut size={19} />
-            Logout
-          </button>
+          <div className="logout-beam mt-2 rounded-lg bg-indigo-200">
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="flex w-full items-center gap-3 rounded-[6.5px] bg-white px-3 py-3 text-sm font-medium text-indigo-600 transition hover:bg-indigo-50"
+            >
+              <LogOut size={19} />
+              Logout
+            </button>
+          </div>
         </div>
       )}
     </header>

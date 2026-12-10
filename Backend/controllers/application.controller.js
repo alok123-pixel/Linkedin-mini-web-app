@@ -5,6 +5,10 @@ import CompanyProfile from "../models/companyprofile.model.js";
 import CandidateProfile from "../models/candidateprofile.model.js";
 import Resume from "../models/resume/resume.model.js";
 import { createNotification } from "../utils/createNotification.js";
+import {
+  sendApplicationReceivedEmail,
+  sendApplicationStatusEmail,
+} from "../utils/applicationEmails.js";
 
 const ALLOWED_APPLICATION_STATUSES = [
   "pending",
@@ -29,7 +33,7 @@ export const applyToJob = async (req, res, next) => {
 
     const job = await Job.findById(jobId).populate(
       "company",
-      "role status isVerified"
+      "name email role status isVerified"
     );
 
     if (!job) {
@@ -81,6 +85,7 @@ export const applyToJob = async (req, res, next) => {
     }
 
     let validResumeId;
+    let resumeLabel = "";
     if (resume) {
       if (!mongoose.Types.ObjectId.isValid(resume)) {
         return res.status(400).json({
@@ -101,6 +106,7 @@ export const applyToJob = async (req, res, next) => {
         });
       }
       validResumeId = ownedResume._id;
+      resumeLabel = ownedResume.title || "Platform Resume";
     }
 
     let validResumeUrl = "";
@@ -113,6 +119,11 @@ export const applyToJob = async (req, res, next) => {
         });
       }
       validResumeUrl = trimmedUrl;
+      if (!resumeLabel) {
+        resumeLabel = resumeFileName
+          ? String(resumeFileName).trim().slice(0, 200)
+          : "Uploaded Resume";
+      }
     }
 
     const application = await Application.create({
@@ -139,6 +150,27 @@ export const applyToJob = async (req, res, next) => {
       entityType: "application",
       entityId: application._id,
     });
+
+    try {
+      const companyProfile = await CompanyProfile.findOne({
+        user: job.company._id,
+      })
+        .select("companyName location website industry logo")
+        .lean();
+
+      await sendApplicationReceivedEmail({
+        candidate: req.user,
+        job,
+        companyUser: job.company,
+        companyProfile,
+        resumeLabel,
+      });
+    } catch (emailError) {
+      console.error(
+        "Application confirmation email error:",
+        emailError.message
+      );
+    }
 
     return res.status(201).json({
       success: true,
@@ -293,7 +325,9 @@ export const updateApplicationStatus = async (req, res, next) => {
       });
     }
 
-    const application = await Application.findById(id).populate("job");
+    const application = await Application.findById(id)
+      .populate("job")
+      .populate("candidate", "name email");
 
     if (!application) {
       return res.status(404).json({
@@ -312,11 +346,12 @@ export const updateApplicationStatus = async (req, res, next) => {
       });
     }
 
+    const previousStatus = application.status;
     application.status = status;
     await application.save();
 
     await createNotification({
-      recipient: application.candidate,
+      recipient: application.candidate?._id || application.candidate,
       actor: req.user._id,
       type: "application_status",
       message: `Your application for ${application.job.title} was marked ${status}`,
@@ -324,6 +359,29 @@ export const updateApplicationStatus = async (req, res, next) => {
       entityType: "application",
       entityId: application._id,
     });
+
+    if (status !== previousStatus) {
+      try {
+        const companyProfile = await CompanyProfile.findOne({
+          user: req.user._id,
+        })
+          .select("companyName location website industry logo")
+          .lean();
+
+        await sendApplicationStatusEmail({
+          candidate: application.candidate,
+          job: application.job,
+          companyUser: req.user,
+          companyProfile,
+          status,
+        });
+      } catch (emailError) {
+        console.error(
+          "Application status update email error:",
+          emailError.message
+        );
+      }
+    }
 
     return res.status(200).json({
       success: true,

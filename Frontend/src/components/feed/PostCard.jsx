@@ -1,5 +1,8 @@
 
 import { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
+import { Link } from "react-router-dom";
+import toast from "react-hot-toast";
 import {
   MessageCircle,
   ThumbsUp,
@@ -9,14 +12,16 @@ import {
   Pencil,
   Share2,
   X,
-  UserRound,
   Check,
   Bookmark,
+  Copy,
+  ExternalLink,
 } from "lucide-react";
 
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
 import ImageUploadField from "../ImageUploadField";
+import UserAvatar from "../common/UserAvatar";
 
 function PostCard({
   post,
@@ -42,6 +47,8 @@ function PostCard({
 
   const [showMenu, setShowMenu] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [showShareModal, setShowShareModal] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
   const [editContent, setEditContent] = useState(post.content || "");
   const [editImage, setEditImage] = useState(post.image || "");
 
@@ -55,9 +62,9 @@ function PostCard({
   const [error, setError] = useState("");
 
   const isOwner = user?.id === post.author?._id;
-
-  const authorInitial =
-    post.author?.name?.charAt(0)?.toUpperCase() || "U";
+  const postAuthorAvatar = isOwner
+    ? user?.profileImage || post.author?.profileImage
+    : post.author?.profileImage;
 
   // Synchronize post data
   useEffect(() => {
@@ -113,6 +120,50 @@ function PostCard({
       ignore = true;
     };
   }, [defaultShowComments, post._id]);
+
+  // Listen for real-time Socket.IO comment events for this post
+  useEffect(() => {
+    const handleSocketCommentNew = (event) => {
+      const detail = event.detail;
+      if (!detail || detail.postId !== post._id || !detail.comment) return;
+
+      setComments((previous) => {
+        if (previous.some((item) => item._id === detail.comment._id)) {
+          return previous;
+        }
+        return [detail.comment, ...previous];
+      });
+
+      if (typeof detail.totalComments === "number") {
+        setCommentsCount(detail.totalComments);
+      } else {
+        setCommentsCount((count) => count + 1);
+      }
+    };
+
+    const handleSocketCommentDeleted = (event) => {
+      const detail = event.detail;
+      if (!detail || detail.postId !== post._id || !detail.commentId) return;
+
+      setComments((previous) =>
+        previous.filter((item) => item._id !== detail.commentId)
+      );
+
+      if (typeof detail.totalComments === "number") {
+        setCommentsCount(detail.totalComments);
+      } else {
+        setCommentsCount((count) => Math.max(0, count - 1));
+      }
+    };
+
+    window.addEventListener("comment:new", handleSocketCommentNew);
+    window.addEventListener("comment:deleted", handleSocketCommentDeleted);
+
+    return () => {
+      window.removeEventListener("comment:new", handleSocketCommentNew);
+      window.removeEventListener("comment:deleted", handleSocketCommentDeleted);
+    };
+  }, [post._id]);
 
   // Like / Unlike post
   const handleLike = async () => {
@@ -190,12 +241,21 @@ function PostCard({
         { content: commentText.trim() }
       );
 
-      setComments((previous) => [
-        response.data.comment,
-        ...previous,
-      ]);
+      const addedComment = response.data.comment;
+      if (addedComment) {
+        setComments((previous) => {
+          if (previous.some((item) => item._id === addedComment._id)) {
+            return previous;
+          }
+          return [addedComment, ...previous];
+        });
+      }
 
-      setCommentsCount((count) => count + 1);
+      if (typeof response.data.totalComments === "number") {
+        setCommentsCount(response.data.totalComments);
+      } else {
+        setCommentsCount((count) => count + 1);
+      }
       setCommentText("");
     } catch (error) {
       setError(
@@ -211,13 +271,17 @@ function PostCard({
     try {
       setError("");
 
-      await api.delete(`/posts/comments/${commentId}`);
+      const response = await api.delete(`/posts/comments/${commentId}`);
 
       setComments((previous) =>
         previous.filter((comment) => comment._id !== commentId)
       );
 
-      setCommentsCount((count) => Math.max(0, count - 1));
+      if (typeof response.data?.totalComments === "number") {
+        setCommentsCount(response.data.totalComments);
+      } else {
+        setCommentsCount((count) => Math.max(0, count - 1));
+      }
     } catch (error) {
       setError(
         error.response?.data?.message || "Unable to delete comment."
@@ -284,13 +348,62 @@ function PostCard({
     }
   };
 
+  const postShareUrl = `${window.location.origin}/feed?postId=${post._id}`;
+
+  useEffect(() => {
+    if (!showShareModal) return undefined;
+
+    const handleEscape = (event) => {
+      if (event.key === "Escape") {
+        setShowShareModal(false);
+      }
+    };
+
+    document.addEventListener("keydown", handleEscape);
+    return () => document.removeEventListener("keydown", handleEscape);
+  }, [showShareModal]);
+
   // Share post
-  const handleShare = async () => {
+  const handleShare = () => {
+    setCopiedLink(false);
+    setShowShareModal(true);
+    setError("");
+  };
+
+  const handleCopyShareLink = async () => {
     try {
-      await navigator.clipboard.writeText(window.location.href);
-      setError("");
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(postShareUrl);
+      } else {
+        const tempInput = document.createElement("textarea");
+        tempInput.value = postShareUrl;
+        tempInput.setAttribute("readonly", "");
+        tempInput.style.position = "absolute";
+        tempInput.style.left = "-9999px";
+        document.body.appendChild(tempInput);
+        tempInput.select();
+        document.execCommand("copy");
+        document.body.removeChild(tempInput);
+      }
+      setCopiedLink(true);
+      toast.success("Post link copied to clipboard!");
     } catch {
-      setError("Unable to copy link.");
+      toast.error("Unable to copy link.");
+    }
+  };
+
+  const handleNativeShare = async () => {
+    if (typeof navigator.share !== "function") return;
+    try {
+      await navigator.share({
+        title: `${post.author?.name || "Post"} on Brighter`,
+        text: (post.content || "").slice(0, 140),
+        url: postShareUrl,
+      });
+    } catch (err) {
+      if (err?.name !== "AbortError") {
+        toast.error("Unable to open share dialog.");
+      }
     }
   };
 
@@ -333,14 +446,42 @@ function PostCard({
 
         <div className="flex min-w-0 items-center gap-3">
 
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-blue-100 text-lg font-bold text-blue-700">
-            {authorInitial}
-          </div>
+          {post.author?._id && user?.role !== "admin" ? (
+            <Link
+              to={`/profile/${post.author._id}`}
+              className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-blue-100 text-lg font-bold text-blue-700 ring-1 ring-gray-200 transition hover:opacity-85"
+            >
+              <UserAvatar
+                src={postAuthorAvatar}
+                name={post.author?.name}
+                role={post.author?.role}
+                fallbackIconSize={20}
+              />
+            </Link>
+          ) : (
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-blue-100 text-lg font-bold text-blue-700 ring-1 ring-gray-200">
+              <UserAvatar
+                src={postAuthorAvatar}
+                name={post.author?.name}
+                role={post.author?.role}
+                fallbackIconSize={20}
+              />
+            </div>
+          )}
 
           <div className="min-w-0">
-            <h3 className="truncate text-sm font-bold text-gray-900">
-              {post.author?.name || "Unknown User"}
-            </h3>
+            {post.author?._id && user?.role !== "admin" ? (
+              <Link
+                to={`/profile/${post.author._id}`}
+                className="block truncate text-sm font-bold text-gray-900 hover:text-blue-600 hover:underline"
+              >
+                {post.author?.name || "Unknown User"}
+              </Link>
+            ) : (
+              <h3 className="truncate text-sm font-bold text-gray-900">
+                {post.author?.name || "Unknown User"}
+              </h3>
+            )}
 
             <p className="mt-0.5 text-xs capitalize text-gray-500">
               {post.author?.role || "Member"}
@@ -475,6 +616,7 @@ function PostCard({
         </button>
 
         <button
+          type="button"
           onClick={handleShare}
           className="flex items-center justify-center gap-2 rounded-lg py-3 text-sm font-semibold text-gray-600 transition hover:bg-gray-50 hover:text-blue-600"
         >
@@ -491,8 +633,13 @@ function PostCard({
           {/* Add Comment */}
           <form onSubmit={handleComment} className="flex items-center gap-2">
 
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-100 text-sm font-semibold text-blue-700">
-              {user?.name?.charAt(0)?.toUpperCase() || <UserRound size={17} />}
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-blue-100 text-sm font-semibold text-blue-700 ring-1 ring-gray-200">
+              <UserAvatar
+                src={user?.profileImage}
+                name={user?.name}
+                role={user?.role}
+                fallbackIconSize={17}
+              />
             </div>
 
             <input
@@ -522,23 +669,57 @@ function PostCard({
                 Loading comments...
               </p>
             ) : comments.length > 0 ? (
-              comments.map((comment) => (
+              comments.map((comment) => {
+                const isCommentOwner = user?.id === comment.author?._id;
+                const commentAvatar = isCommentOwner
+                  ? user?.profileImage || comment.author?.profileImage
+                  : comment.author?.profileImage;
+
+                return (
                 <div
                   key={comment._id}
                   className="flex items-start gap-3 rounded-xl bg-gray-50 p-3"
                 >
 
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-100 text-sm font-bold text-blue-700">
-                    {comment.author?.name?.charAt(0)?.toUpperCase() || "U"}
-                  </div>
+                  {comment.author?._id && user?.role !== "admin" ? (
+                    <Link
+                      to={`/profile/${comment.author._id}`}
+                      className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-blue-100 text-sm font-bold text-blue-700 ring-1 ring-gray-200 transition hover:opacity-85"
+                    >
+                      <UserAvatar
+                        src={commentAvatar}
+                        name={comment.author?.name}
+                        role={comment.author?.role}
+                        fallbackIconSize={16}
+                      />
+                    </Link>
+                  ) : (
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-blue-100 text-sm font-bold text-blue-700 ring-1 ring-gray-200">
+                      <UserAvatar
+                        src={commentAvatar}
+                        name={comment.author?.name}
+                        role={comment.author?.role}
+                        fallbackIconSize={16}
+                      />
+                    </div>
+                  )}
 
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-sm font-semibold text-gray-900">
-                        {comment.author?.name || "Unknown User"}
-                      </p>
+                      {comment.author?._id && user?.role !== "admin" ? (
+                        <Link
+                          to={`/profile/${comment.author._id}`}
+                          className="text-sm font-semibold text-gray-900 hover:text-blue-600 hover:underline"
+                        >
+                          {comment.author?.name || "Unknown User"}
+                        </Link>
+                      ) : (
+                        <p className="text-sm font-semibold text-gray-900">
+                          {comment.author?.name || "Unknown User"}
+                        </p>
+                      )}
 
-                      {user?.id === comment.author?._id && (
+                      {isCommentOwner && (
                         <button
                           onClick={() => handleDeleteComment(comment._id)}
                           title="Delete comment"
@@ -559,7 +740,8 @@ function PostCard({
                   </div>
 
                 </div>
-              ))
+                );
+              })
             ) : (
               <p className="py-4 text-center text-sm text-gray-400">
                 No comments yet. Be the first to comment!
@@ -647,6 +829,113 @@ function PostCard({
           </div>
         </div>
       )}
+
+      {showShareModal &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[9999] flex items-center justify-center bg-gray-900/60 p-4 backdrop-blur-sm"
+            onClick={() => setShowShareModal(false)}
+          >
+            <div
+              className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="mb-4 flex items-center justify-between">
+                <div>
+                  <h2 className="text-lg font-bold text-gray-900">
+                    Share Post
+                  </h2>
+                  <p className="mt-0.5 text-xs text-gray-500">
+                    Copy the direct post link or share across apps.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowShareModal(false)}
+                  aria-label="Close share modal"
+                  className="rounded-full p-2 text-gray-500 transition hover:bg-gray-100"
+                >
+                  <X size={19} />
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2 rounded-xl border border-gray-200 bg-gray-50 p-2">
+                <input
+                  type="text"
+                  readOnly
+                  value={postShareUrl}
+                  onFocus={(e) => e.target.select()}
+                  className="min-w-0 flex-1 bg-transparent px-2 text-xs text-gray-700 outline-none"
+                />
+
+                <button
+                  type="button"
+                  onClick={handleCopyShareLink}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold text-white transition ${
+                    copiedLink
+                      ? "bg-emerald-600 hover:bg-emerald-700"
+                      : "bg-blue-600 hover:bg-blue-700"
+                  }`}
+                >
+                  {copiedLink ? <Check size={14} /> : <Copy size={14} />}
+                  {copiedLink ? "Copied!" : "Copy Link"}
+                </button>
+              </div>
+
+              <div className="mt-5 grid grid-cols-3 gap-2.5">
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(
+                    `${(post.content || "").slice(0, 100)} ${postShareUrl}`
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-center gap-1.5 rounded-xl border border-gray-200 px-3 py-2.5 text-xs font-semibold text-gray-700 transition hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-700"
+                >
+                  WhatsApp
+                  <ExternalLink size={12} />
+                </a>
+
+                <a
+                  href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(
+                    postShareUrl
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-center gap-1.5 rounded-xl border border-gray-200 px-3 py-2.5 text-xs font-semibold text-gray-700 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
+                >
+                  LinkedIn
+                  <ExternalLink size={12} />
+                </a>
+
+                <a
+                  href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(
+                    (post.content || "Check out this post").slice(0, 120)
+                  )}&url=${encodeURIComponent(postShareUrl)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-center gap-1.5 rounded-xl border border-gray-200 px-3 py-2.5 text-xs font-semibold text-gray-700 transition hover:border-gray-300 hover:bg-gray-100"
+                >
+                  X
+                  <ExternalLink size={12} />
+                </a>
+              </div>
+
+              {typeof navigator !== "undefined" &&
+                typeof navigator.share === "function" && (
+                  <button
+                    type="button"
+                    onClick={handleNativeShare}
+                    className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 py-2.5 text-xs font-semibold text-blue-700 transition hover:bg-blue-100"
+                  >
+                    <Share2 size={14} />
+                    More Share Options
+                  </button>
+                )}
+            </div>
+          </div>,
+          document.body
+        )}
 
     </article>
   );

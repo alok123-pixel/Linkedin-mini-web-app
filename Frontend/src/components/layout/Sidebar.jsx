@@ -12,19 +12,24 @@ import {
   Bell,
   ShieldCheck,
   House,
+  LayoutList,
   Plus,
+  SquarePen,
 } from "lucide-react";
 
 import { useAuth } from "../../context/AuthContext";
 import { useNotifications } from "../../context/notificationContextObject";
 import api from "../../services/api";
 import UserAvatar from "../common/UserAvatar";
+import CreatePostModal from "../feed/CreatePostModal";
 
 function Sidebar() {
   const { user } = useAuth();
   const { unreadCount } = useNotifications() || {};
   const isCandidate = user?.role === "candidate";
+  const canCreatePost = user?.role === "candidate" || user?.role === "company";
   const userId = user?.id || user?._id;
+  const [showCreatePostModal, setShowCreatePostModal] = useState(false);
 
   const [candidateDetails, setCandidateDetails] = useState({
     headline: "",
@@ -108,6 +113,15 @@ function Sidebar() {
       path: "/jobs",
       icon: BriefcaseBusiness,
     },
+    ...(canCreatePost
+      ? [
+          {
+            name: "My Posts",
+            path: "/my-posts",
+            icon: LayoutList,
+          },
+        ]
+      : []),
     {
       name: "Saved Posts",
       path: "/saved-posts",
@@ -270,6 +284,18 @@ function Sidebar() {
         </div>
       </div>
 
+      {/* Quick Create Post Action */}
+      {canCreatePost && (
+        <button
+          type="button"
+          onClick={() => setShowCreatePostModal(true)}
+          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 active:scale-[0.99]"
+        >
+          <SquarePen size={17} />
+          Create Post
+        </button>
+      )}
+
       {/* Navigation Card */}
       <div className="rounded-2xl border border-gray-200 bg-white p-3 shadow-sm">
 
@@ -338,6 +364,11 @@ function Sidebar() {
         </div>
 
       </div>
+
+      <CreatePostModal
+        open={showCreatePostModal}
+        onClose={() => setShowCreatePostModal(false)}
+      />
 
     </aside>
   );

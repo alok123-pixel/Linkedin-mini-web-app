@@ -27,7 +27,7 @@ function parseCookies(cookieHeader = "") {
 export function initSocket(httpServer) {
   io = new Server(httpServer, {
     cors: {
-      origin: "http://localhost:5173",
+      origin: process.env.ORIGIN,
       credentials: true,
     },
   });
@@ -68,4 +68,9 @@ export function initSocket(httpServer) {
 export function emitToUser(userId, event, payload) {
   if (!io || !userId) return;
   io.to(userId.toString()).emit(event, payload);
+}
+
+export function emitToAll(event, payload) {
+  if (!io) return;
+  io.emit(event, payload);
 }

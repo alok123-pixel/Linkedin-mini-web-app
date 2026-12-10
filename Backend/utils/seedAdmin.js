@@ -1,9 +1,6 @@
 import bcrypt from "bcrypt";
 import User from "../models/user.model.js";
 
-/**
- * Ensures the admin account defined in .env exists in MongoDB and stays synced.
- */
 export async function seedAdminFromEnv() {
   try {
     const rawEmail = process.env.ADMIN_EMAIL;

@@ -7,7 +7,7 @@ import {
 /**
  * Sends an email using Nodemailer credentials loaded from .env.
  */
-export async function sendEmail({ to, subject, text, html, replyTo }) {
+export async function sendEmail({ to, subject, text, html, replyTo, fromName }) {
   if (!isEmailConfigured()) {
     const err = new Error(
       "Email service is not configured."
@@ -19,10 +19,14 @@ export async function sendEmail({ to, subject, text, html, replyTo }) {
   const { user } = getEmailCredentials();
   const transporter = createEmailTransporter();
 
-  const fromName = process.env.EMAIL_FROM_NAME || "Brighter";
+  const resolvedFromName = String(
+    fromName || process.env.EMAIL_FROM_NAME || "Brighter"
+  )
+    .replace(/"/g, "")
+    .trim();
 
   return transporter.sendMail({
-    from: `"${fromName}" <${user}>`,
+    from: `"${resolvedFromName || "Brighter"}" <${user}>`,
     to,
     ...(replyTo ? { replyTo } : {}),
     subject,

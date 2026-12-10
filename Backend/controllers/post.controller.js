@@ -2,6 +2,7 @@
 import mongoose from "mongoose";
 import Post from "../models/post.model.js";
 import { enrichPostsWithEngagement } from "../utils/postEnrichment.js";
+import { attachAuthorProfileImages } from "../utils/authorProfileEnrichment.js";
 import { uploadBufferToImageKit } from "../utils/imageUpload.js";
 
 // CREATE POST
@@ -29,11 +30,12 @@ export const createPost = async (req, res, next) => {
     });
 
     await post.populate("author", "name email role");
+    const [enrichedPost] = await attachAuthorProfileImages([post.toObject()]);
 
     return res.status(201).json({
       success: true,
       message: "Post created successfully",
-      post,
+      post: enrichedPost,
     });
   } catch (error) {
     next(error);
@@ -88,6 +90,32 @@ export const getAllPosts = async (req, res, next) => {
         hasNextPage: page < totalPages,
         hasPrevPage: page > 1,
       },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+
+// GET LOGGED-IN USER'S OWN POSTS (Candidate / Company)
+export const getMyPosts = async (req, res, next) => {
+  try {
+    const posts = await Post.find({
+      author: req.user._id,
+      status: "active",
+    })
+      .populate("author", "name email role")
+      .sort({ createdAt: -1 })
+      .lean();
+
+    const postsWithDetails = await enrichPostsWithEngagement(
+      posts,
+      req.user._id
+    );
+
+    return res.status(200).json({
+      success: true,
+      posts: postsWithDetails,
     });
   } catch (error) {
     next(error);
@@ -179,11 +207,12 @@ export const updatePost = async (req, res, next) => {
 
     await post.save();
     await post.populate("author", "name email role");
+    const [enrichedPost] = await attachAuthorProfileImages([post.toObject()]);
 
     return res.status(200).json({
       success: true,
       message: "Post updated successfully",
-      post,
+      post: enrichedPost,
     });
   } catch (error) {
     next(error);

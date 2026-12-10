@@ -4,8 +4,9 @@ import { Send } from "lucide-react";
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
 import ImageUploadField from "../ImageUploadField";
+import UserAvatar from "../common/UserAvatar";
 
-function PostComposer({ onPostCreated }) {
+function PostComposer({ onPostCreated, embedded = false }) {
   const { user } = useAuth();
 
   const [content, setContent] = useState("");
@@ -13,9 +14,6 @@ function PostComposer({ onPostCreated }) {
   const [uploadingImage, setUploadingImage] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-
-  const userInitial =
-    user?.name?.charAt(0)?.toUpperCase() || "U";
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -48,13 +46,24 @@ function PostComposer({ onPostCreated }) {
   };
 
   return (
-    <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
+    <div
+      className={
+        embedded
+          ? "p-4 sm:p-5"
+          : "rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6"
+      }
+    >
 
       {/* User Information */}
       <div className="mb-5 flex items-center gap-3">
 
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-blue-100 text-lg font-bold text-blue-700">
-          {userInitial}
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-blue-100 text-lg font-bold text-blue-700 ring-1 ring-gray-200">
+          <UserAvatar
+            src={user?.profileImage}
+            name={user?.name}
+            role={user?.role}
+            fallbackIconSize={20}
+          />
         </div>
 
         <div className="min-w-0">

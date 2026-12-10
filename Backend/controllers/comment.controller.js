@@ -1,6 +1,8 @@
 import Comment from "../models/comment.model.js";
 import Post from "../models/post.model.js";
 import { createNotification } from "../utils/createNotification.js";
+import { attachAuthorProfileImages } from "../utils/authorProfileEnrichment.js";
+import { emitToAll } from "../config/socket.js";
 
 
 // Add comment
@@ -42,7 +44,21 @@ export const addComment = async(req,res,next)=>{
      });
 
      await comment.populate('author','name email role');
-     return res.status(201).json({success:true,message:'comment added successfully',comment})
+     const [enrichedComment] = await attachAuthorProfileImages([comment.toObject()]);
+     const totalComments = await Comment.countDocuments({ post: id });
+
+     emitToAll("comment:new", {
+       postId: id.toString(),
+       comment: enrichedComment,
+       totalComments,
+     });
+
+     return res.status(201).json({
+       success: true,
+       message: 'comment added successfully',
+       comment: enrichedComment,
+       totalComments,
+     });
 
 
 
@@ -69,9 +85,12 @@ export const getPostComments = async(req,res,next) =>{
 
         const comments = await Comment.find({post: id})
             .populate('author', 'name email role')
-            .sort({ createdAt: -1 });
+            .sort({ createdAt: -1 })
+            .lean();
 
-        return res.status(200).json({success:true,totalcomments:comments.length,comments});
+        const enrichedComments = await attachAuthorProfileImages(comments);
+
+        return res.status(200).json({success:true,totalcomments:enrichedComments.length,comments:enrichedComments});
 
       } catch (error) {
            next(error) 
@@ -94,8 +113,21 @@ export const delteComment = async(req,res,next) =>{
              return res.status(403).json({success:false,message:'you are not allowed to delete this comment'})
          }
 
+         const postId = comment.post.toString();
          await comment.deleteOne();
-         return res.status(200).json({success:true,message:'comment deleted successfully'})
+
+         const totalComments = await Comment.countDocuments({ post: postId });
+         emitToAll("comment:deleted", {
+           postId,
+           commentId: commentId.toString(),
+           totalComments,
+         });
+
+         return res.status(200).json({
+           success: true,
+           message: 'comment deleted successfully',
+           totalComments,
+         });
 
        }  
        

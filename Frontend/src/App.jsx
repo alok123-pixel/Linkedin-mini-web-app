@@ -8,6 +8,7 @@ import CompanyProfile from './pages/company/companyprofile';
 import Jobs from './pages/jobs/Jobs';
 import MyNetwork from './pages/network/MyNetwork';
 import UserProfile from './pages/network/UserProfile';
+import MyPosts from './pages/feed/MyPosts';
 import SavedPosts from './pages/saved/SavedPosts';
 import ResumeDashboard from './pages/resume/ResumeDashboard';
 import ResumeBuilder from './pages/resume/ResumeBuilder';
@@ -49,6 +50,7 @@ function App() {
        <Route element={<ProtectedRoute allowedRoles={["candidate", "company"]} />}>
          <Route path='/network' element={<MyNetwork/>} />
          <Route path='/profile/:userId' element={<UserProfile/>} />
+         <Route path='/my-posts' element={<MyPosts/>} />
        </Route>
 
        <Route element={<ProtectedRoute allowedRoles={["candidate"]} />}>

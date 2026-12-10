@@ -151,6 +151,18 @@ export const NotificationProvider = ({ children }) => {
       }
     });
 
+    socket.on("comment:new", (payload) => {
+      if (!payload?.postId || !payload?.comment) return;
+      window.dispatchEvent(new CustomEvent("comment:new", { detail: payload }));
+    });
+
+    socket.on("comment:deleted", (payload) => {
+      if (!payload?.postId || !payload?.commentId) return;
+      window.dispatchEvent(
+        new CustomEvent("comment:deleted", { detail: payload })
+      );
+    });
+
     socket.on("connect_error", async (error) => {
       if (
         !triedTokenRefresh &&
