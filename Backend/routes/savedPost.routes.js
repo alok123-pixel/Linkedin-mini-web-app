@@ -1,9 +1,5 @@
 import express from "express";
-import {
-  savePost,
-  unsavePost,
-  getSavedPosts,
-} from "../controllers/savedPost.controller.js";
+import {savePost,unsavePost,getSavedPosts,} from "../controllers/savedPost.controller.js";
 import { protect } from "../middlewares/auth.middleware.js";
 
 const router = express.Router();

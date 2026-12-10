@@ -1,8 +1,4 @@
-import {
-  createEmailTransporter,
-  getEmailCredentials,
-  isEmailConfigured,
-} from "../config/email.js";
+import { createEmailTransporter,getEmailCredentials,isEmailConfigured,} from "../config/email.js";
 
 /**
  * Sends an email using Nodemailer credentials loaded from .env.

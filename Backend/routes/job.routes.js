@@ -1,12 +1,5 @@
 import express from "express";
-import {
-  createJob,
-  getAllJobs,
-  getMyCompanyJobs,
-  getJobById,
-  updateJob,
-  deleteJob,
-} from "../controllers/job.controller.js";
+import {createJob,getAllJobs,getMyCompanyJobs,getJobById,updateJob,deleteJob,} from "../controllers/job.controller.js";
 import { protect, authorize } from "../middlewares/auth.middleware.js";
 
 const router = express.Router();

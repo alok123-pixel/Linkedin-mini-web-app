@@ -1,14 +1,5 @@
 import express from "express";
-import {
-  createResume,
-  getAvailableResumeTemplates,
-  getMyResumes,
-  getResumeById,
-  getPublicResumeById,
-  updateResume,
-  deleteResume,
-  sendResumeEmail,
-} from "../controllers/resume.controller.js";
+import {createResume,getAvailableResumeTemplates,getMyResumes,getResumeById,getPublicResumeById,updateResume,deleteResume,sendResumeEmail,} from "../controllers/resume.controller.js";
 import { protect, authorize } from "../middlewares/auth.middleware.js";
 
 const router = express.Router();

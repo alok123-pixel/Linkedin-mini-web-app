@@ -1,11 +1,7 @@
 import express from "express";
 import { protect } from "../middlewares/auth.middleware.js";
 import { handleImageUpload, handleResumeUpload } from "../config/multer.js";
-import {
-  uploadProfileImageController,
-  uploadPostImageController,
-  uploadResumeFileController,
-} from "../controllers/upload.controller.js";
+import {uploadProfileImageController,uploadPostImageController,uploadResumeFileController} from "../controllers/upload.controller.js";
 
 const router = express.Router();
 

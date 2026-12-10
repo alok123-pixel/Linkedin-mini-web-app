@@ -22,10 +22,7 @@ function resolveCompanyBranding(companyUser, companyProfile) {
     companyProfile?.companyName?.trim() ||
     companyUser?.name?.trim() ||
     "Hiring Team";
-  const clientBase = (process.env.CLIENT_URL || "http://localhost:5173").replace(
-    /\/$/,
-    ""
-  );
+  const clientBase = (process.env.ORIGIN).replace( /\/$/,"");
 
   return {
     companyName,
