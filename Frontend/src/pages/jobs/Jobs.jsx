@@ -20,6 +20,7 @@ import ApplyJobModal from "../../components/jobs/ApplyJobModal";
 import ApplicantsModal from "../../components/jobs/ApplicantsModal";
 import {
   DEPARTMENT_GROUPS,
+  EXPERIENCE_FILTER_OPTIONS,
   SALARY_FILTER_OPTIONS,
 } from "../../components/jobs/jobConstants";
 import api from "../../services/api";
@@ -54,13 +55,15 @@ function Jobs() {
   const [locationFilter, setLocationFilter] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("");
   const [minSalaryFilter, setMinSalaryFilter] = useState("");
+  const [experienceFilter, setExperienceFilter] = useState("");
 
   const hasActiveJobFilters =
     Boolean(search.trim()) ||
     Boolean(employmentType) ||
     Boolean(locationFilter.trim()) ||
     Boolean(departmentFilter) ||
-    Boolean(minSalaryFilter);
+    Boolean(minSalaryFilter) ||
+    Boolean(experienceFilter);
 
   const handleClearFilters = () => {
     setSearch("");
@@ -68,6 +71,7 @@ function Jobs() {
     setLocationFilter("");
     setDepartmentFilter("");
     setMinSalaryFilter("");
+    setExperienceFilter("");
   };
 
   useEffect(() => {
@@ -97,6 +101,7 @@ function Jobs() {
     if (locationFilter.trim()) params.location = locationFilter.trim();
     if (departmentFilter) params.department = departmentFilter;
     if (minSalaryFilter) params.minSalary = minSalaryFilter;
+    if (experienceFilter) params.candidateExperience = experienceFilter;
 
     const response = await api.get("/jobs", { params });
     setJobs(response.data.jobs || []);
@@ -106,6 +111,7 @@ function Jobs() {
     locationFilter,
     departmentFilter,
     minSalaryFilter,
+    experienceFilter,
   ]);
 
   const fetchCompanyJobs = useCallback(async () => {
@@ -130,6 +136,9 @@ function Jobs() {
           if (locationFilter.trim()) params.location = locationFilter.trim();
           if (departmentFilter) params.department = departmentFilter;
           if (minSalaryFilter) params.minSalary = minSalaryFilter;
+          if (experienceFilter) {
+            params.candidateExperience = experienceFilter;
+          }
           const response = await api.get("/jobs", { params });
           if (!ignore) setJobs(response.data.jobs || []);
         } else if (activeTab === "my-jobs" && isCompany) {
@@ -162,6 +171,7 @@ function Jobs() {
     locationFilter,
     departmentFilter,
     minSalaryFilter,
+    experienceFilter,
     isCompany,
     isCandidate,
   ]);
@@ -410,6 +420,20 @@ function Jobs() {
                   <option value="part-time">Part-time</option>
                   <option value="internship">Internship</option>
                   <option value="contract">Contract</option>
+                </select>
+
+                <select
+                  value={experienceFilter}
+                  onChange={(e) => setExperienceFilter(e.target.value)}
+                  aria-label="Filter by experience"
+                  className="rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm font-medium text-gray-700 outline-none focus:border-blue-500"
+                >
+                  <option value="">All Experience Levels</option>
+                  {EXPERIENCE_FILTER_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
                 </select>
 
                 {hasActiveJobFilters && (

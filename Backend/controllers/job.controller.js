@@ -11,6 +11,13 @@ const ALLOWED_EMPLOYMENT_TYPES = [
   "contract",
 ];
 
+const CANDIDATE_EXPERIENCE_RANGES = {
+  fresher: { min: 0, max: 0 },
+  "1-2": { min: 1, max: 2 },
+  "3-5": { min: 3, max: 5 },
+  "6+": { min: 6 },
+};
+
 const COMPANY_EDITABLE_STATUSES = ["draft", "active", "closed"];
 
 function escapeRegex(value) {
@@ -230,6 +237,31 @@ export const getAllJobs = async (req, res, next) => {
 
     if (req.query.location && req.query.location.trim()) {
       filter.location = new RegExp(escapeRegex(req.query.location.trim()), "i");
+    }
+
+    const candidateExperience =
+      typeof req.query.candidateExperience === "string" &&
+      Object.prototype.hasOwnProperty.call(
+        CANDIDATE_EXPERIENCE_RANGES,
+        req.query.candidateExperience
+      )
+        ? CANDIDATE_EXPERIENCE_RANGES[req.query.candidateExperience]
+        : undefined;
+    if (candidateExperience) {
+      if (candidateExperience.max !== undefined) {
+        andConditions.push({
+          $or: [
+            { "experience.min": { $lte: candidateExperience.max } },
+            { "experience.min": { $exists: false } },
+          ],
+        });
+      }
+      andConditions.push({
+        $or: [
+          { "experience.max": { $gte: candidateExperience.min } },
+          { "experience.max": { $exists: false } },
+        ],
+      });
     }
 
     const minSalary = Number(req.query.minSalary);

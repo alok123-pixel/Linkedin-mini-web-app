@@ -40,3 +40,10 @@ export const SALARY_FILTER_OPTIONS = [
   { value: "1200000", label: "₹12 LPA+" },
   { value: "2000000", label: "₹20 LPA+" },
 ];
+
+export const EXPERIENCE_FILTER_OPTIONS = [
+  { value: "fresher", label: "Fresher (0 years)" },
+  { value: "1-2", label: "1-2 years" },
+  { value: "3-5", label: "3-5 years" },
+  { value: "6+", label: "6+ years" },
+];
