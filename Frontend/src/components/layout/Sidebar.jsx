@@ -120,13 +120,13 @@ function Sidebar() {
             path: "/my-posts",
             icon: LayoutList,
           },
+          {
+            name: "Saved Posts",
+            path: "/saved-posts",
+            icon: Bookmark,
+          },
         ]
       : []),
-    {
-      name: "Saved Posts",
-      path: "/saved-posts",
-      icon: Bookmark,
-    },
     {
       name: "Notifications",
       path: "/notifications",

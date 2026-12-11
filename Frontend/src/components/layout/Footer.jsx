@@ -4,7 +4,7 @@ import toast from "react-hot-toast";
 
 import brighterLogo from "../../assets/brighter-logo.png";
 
-function Footer() {
+function Footer({ isAdmin = false }) {
   const [email, setEmail] = useState("");
 
   const handleSubscribe = (e) => {
@@ -18,7 +18,10 @@ function Footer() {
     <footer className="w-full border-t border-slate-200 bg-white px-6 pt-12 text-sm text-slate-500 md:px-16 lg:px-24 xl:px-32">
       <div className="mx-auto grid max-w-7xl grid-cols-1 gap-14 sm:grid-cols-2 lg:grid-cols-3">
         <div className="sm:col-span-2 lg:col-span-1">
-          <Link to="/" className="inline-flex items-center">
+          <Link
+            to={isAdmin ? "/admin/landing" : "/"}
+            className="inline-flex items-center"
+          >
             <img
               src={brighterLogo}
               alt="Brighter"
@@ -33,25 +36,55 @@ function Footer() {
 
         <div className="flex flex-col lg:items-center lg:justify-center">
           <div className="flex flex-col space-y-2.5 text-sm">
-            <h2 className="mb-4 font-semibold text-gray-800">Platform</h2>
-            <Link className="transition hover:text-slate-700" to="/feed">
-              Feed
-            </Link>
-            <Link className="transition hover:text-slate-700" to="/jobs">
-              Jobs
-              <span className="ml-2 rounded-md bg-indigo-600 px-2 py-0.5 text-xs text-white">
-                We&apos;re hiring!
-              </span>
-            </Link>
-            <Link className="transition hover:text-slate-700" to="/network">
-              My Network
-            </Link>
-            <Link
-              className="transition hover:text-slate-700"
-              to="/resume-builder"
-            >
-              Resume Builder
-            </Link>
+            <h2 className="mb-4 font-semibold text-gray-800">
+              {isAdmin ? "Admin Portal" : "Platform"}
+            </h2>
+            {isAdmin ? (
+              <>
+                <Link
+                  className="transition hover:text-slate-700"
+                  to="/admin/landing"
+                >
+                  Admin Landing
+                </Link>
+                <Link
+                  className="transition hover:text-slate-700"
+                  to="/admin/home"
+                >
+                  Live Analytics
+                </Link>
+                <Link
+                  className="transition hover:text-slate-700"
+                  to="/admin"
+                >
+                  Admin Dashboard
+                </Link>
+                <Link className="transition hover:text-slate-700" to="/jobs">
+                  Jobs
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link className="transition hover:text-slate-700" to="/feed">
+                  Feed
+                </Link>
+                <Link className="transition hover:text-slate-700" to="/jobs">
+                  Jobs
+                  <span className="ml-2 rounded-md bg-indigo-600 px-2 py-0.5 text-xs text-white">
+                    We&apos;re hiring!
+                  </span>
+                </Link>
+                <Link className="transition hover:text-slate-700" to="/network">
+                  My Network
+                </Link>
+                <Link
+                  className="transition hover:text-slate-700"
+                  to="/resume-builder"
+                >
+                  Resume Builder
+                </Link>
+              </>
+            )}
           </div>
         </div>
 

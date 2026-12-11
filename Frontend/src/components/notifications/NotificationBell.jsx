@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Bell, CheckCheck, Loader2 } from "lucide-react";
 import toast from "react-hot-toast";
 
+import { useAuth } from "../../context/AuthContext";
 import { useNotifications } from "../../context/notificationContextObject";
 import {
   formatTimeAgo,
@@ -14,6 +15,7 @@ function NotificationBell() {
   const [open, setOpen] = useState(false);
   const containerRef = useRef(null);
   const navigate = useNavigate();
+  const { user } = useAuth();
 
   const {
     notifications,
@@ -73,7 +75,7 @@ function NotificationBell() {
     } catch {
       // Ignore read failure during navigation
     }
-    navigate(getNotificationTarget(item));
+    navigate(getNotificationTarget(item, user?.role));
   };
 
   const handleMarkAllRead = async () => {

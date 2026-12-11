@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 import { Menu, Sparkles, X, ChevronRight } from "lucide-react";
 
 import brighterLogo from "../assets/brighter-logo.png";
@@ -10,6 +10,10 @@ function Landing() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const { user } = useAuth();
   const navigate = useNavigate();
+
+  if (user?.role === "admin") {
+    return <Navigate to="/admin/landing" replace />;
+  }
 
   return (
     <section className="flex min-h-screen flex-col items-center bg-white">

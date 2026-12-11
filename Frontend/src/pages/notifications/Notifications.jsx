@@ -5,6 +5,7 @@ import toast from "react-hot-toast";
 
 import Navbar from "../../components/layout/Navbar";
 import Sidebar from "../../components/layout/Sidebar";
+import { useAuth } from "../../context/AuthContext";
 import { useNotifications } from "../../context/notificationContextObject";
 import {
   formatTimeAgo,
@@ -15,6 +16,7 @@ import {
 function Notifications() {
   const [filter, setFilter] = useState("all");
   const navigate = useNavigate();
+  const { user } = useAuth();
 
   const {
     notifications,
@@ -49,7 +51,7 @@ function Notifications() {
     } catch {
       // Ignore read error when navigating
     }
-    navigate(getNotificationTarget(item));
+    navigate(getNotificationTarget(item, user?.role));
   };
 
   const handleMarkRead = async (event, id) => {

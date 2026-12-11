@@ -18,6 +18,7 @@ import Notifications from './pages/notifications/Notifications';
 import SearchResults from './pages/search/SearchResults';
 import AdminDashboard from './pages/admin/AdminDashboard';
 import AdminHome from './pages/admin/AdminHome';
+import AdminLanding from './pages/admin/AdminLanding';
 import AdminLogin from './pages/admin/AdminLogin';
 import ForgotPassword from './pages/auth/ForgotPassword';
 import ResetPassword from './pages/auth/ResetPassword';
@@ -40,14 +41,14 @@ function App() {
 
        {/* Protected routes */}
        <Route element={<ProtectedRoute/>}>
-         <Route path='/feed' element={<Feed/>} />
          <Route path='/jobs' element={<Jobs/>} />
-         <Route path='/saved-posts' element={<SavedPosts/>} />
          <Route path='/notifications' element={<Notifications/>} />
          <Route path='/search' element={<SearchResults/>} />
        </Route>
 
        <Route element={<ProtectedRoute allowedRoles={["candidate", "company"]} />}>
+         <Route path='/feed' element={<Feed/>} />
+         <Route path='/saved-posts' element={<SavedPosts/>} />
          <Route path='/network' element={<MyNetwork/>} />
          <Route path='/profile/:userId' element={<UserProfile/>} />
          <Route path='/my-posts' element={<MyPosts/>} />
@@ -64,6 +65,7 @@ function App() {
        </Route>
 
        <Route element={<ProtectedRoute allowedRoles={["admin"]} />}>
+         <Route path="/admin/landing" element={<AdminLanding />} />
          <Route path="/admin/home" element={<AdminHome />} />
          <Route path="/admin" element={<AdminDashboard />} />
        </Route>

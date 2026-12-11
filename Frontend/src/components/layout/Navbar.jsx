@@ -67,7 +67,10 @@ const Navbar = () => {
 
         {/* Left: Logo + Search */}
         <div className="flex shrink-0 items-center gap-6 lg:gap-8 xl:gap-10">
-          <Link to="/" className="flex shrink-0 items-center">
+          <Link
+            to={user?.role === "admin" ? "/admin/landing" : "/"}
+            className="flex shrink-0 items-center"
+          >
             <img
               src={brighterLogo}
               alt="Brighter"

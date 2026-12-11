@@ -74,12 +74,14 @@ export function formatTimeAgo(dateValue) {
   return new Date(dateValue).toLocaleDateString();
 }
 
-export function getNotificationTarget(item) {
-  if (!item) return "/feed";
+export function getNotificationTarget(item, userRole) {
+  const defaultPath = userRole === "admin" ? "/admin/home" : "/feed";
+  if (!item) return defaultPath;
 
   if (
-    item.type === "connection_request" ||
-    item.type === "connection_accepted"
+    userRole !== "admin" &&
+    (item.type === "connection_request" ||
+      item.type === "connection_accepted")
   ) {
     const actorId =
       typeof item.actor === "object" && item.actor?._id
@@ -92,6 +94,7 @@ export function getNotificationTarget(item) {
   }
 
   if (
+    userRole !== "admin" &&
     (item.type === "comment" ||
       item.type === "like" ||
       item.entityType === "post") &&
@@ -109,5 +112,9 @@ export function getNotificationTarget(item) {
     }
   }
 
-  return item.link || "/feed";
+  if (userRole === "admin" && item.link === "/feed") {
+    return "/admin?tab=posts";
+  }
+
+  return item.link || defaultPath;
 }
