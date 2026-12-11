@@ -10,9 +10,13 @@ const ProfessionalSummaryForm = ({ data, onChange, setResumeData }) => {
     try {
       setIsGenerating(true);
       const prompt = `enhance my professional summary "${data || ""}"`;
-      const response = await api.post("/ai/enhance-pro-sum", {
-        userContent: prompt,
-      });
+      const response = await api.post(
+        "/ai/enhance-pro-sum",
+        {
+          userContent: prompt,
+        },
+        { timeout: 25000 }
+      );
 
       if (response.data?.enhancedContent) {
         setResumeData((prev) => ({

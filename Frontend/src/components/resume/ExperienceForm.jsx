@@ -30,14 +30,29 @@ const ExperienceForm = ({ data = [], onChange }) => {
   };
 
   const generateDescription = async (index) => {
-    setGeneratingIndex(index);
     const experience = data[index];
+    if (
+      !experience?.description?.trim() &&
+      !experience?.position?.trim() &&
+      !experience?.company?.trim()
+    ) {
+      toast.error(
+        "Please add a job title, company, or brief description first."
+      );
+      return;
+    }
+
+    setGeneratingIndex(index);
     const prompt = `enhance this job description ${experience.description} for the position of ${experience.position} at ${experience.company}.`;
 
     try {
-      const response = await api.post("/ai/enhance-pro-desc", {
-        userContent: prompt,
-      });
+      const response = await api.post(
+        "/ai/enhance-pro-desc",
+        {
+          userContent: prompt,
+        },
+        { timeout: 25000 }
+      );
 
       if (response.data?.enhancedContent) {
         updateExperience(index, "description", response.data.enhancedContent);

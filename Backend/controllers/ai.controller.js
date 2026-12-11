@@ -1,22 +1,64 @@
 import Resume from "../models/resume/resume.model.js";
 import ResumeTemplate from "../models/resume/resumeTemplate.model.js";
-import ai from "../config/ai.js";
+import ai, { getAiModels } from "../config/ai.js";
 
-async function generateEnhancedText(systemPrompt, userContent) {
-  const response = await ai.chat.completions.create({
-    model: process.env.OPENAI_MODEL || process.env.OPENAI_MODEL_NAME,
-    messages: [
-      { role: "system", content: systemPrompt },
-      { role: "user", content: userContent },
-    ],
-  });
+async function runChatCompletionWithFallback({
+  models,
+  requestBody,
+  timeoutMs,
+  transformResponse,
+}) {
+  let lastError = null;
 
-  const text = response?.choices?.[0]?.message?.content?.trim();
-  if (!text) {
-    throw new Error("AI returned an empty response");
+  for (const model of models) {
+    try {
+      const response = await ai.chat.completions.create(
+        {
+          ...requestBody,
+          model,
+        },
+        {
+          timeout: timeoutMs,
+          maxRetries: 0,
+        }
+      );
+
+      const content = response?.choices?.[0]?.message?.content?.trim();
+      if (!content) {
+        throw new Error(`AI model ${model} returned an empty response`);
+      }
+
+      return transformResponse ? transformResponse(content, model) : content;
+    } catch (error) {
+      lastError = error;
+      console.warn(
+        `AI call failed on model "${model}":`,
+        error?.status || "",
+        error?.message || error
+      );
+    }
   }
 
-  return text;
+  const finalError = new Error(
+    lastError?.message || "AI service is currently unavailable."
+  );
+  finalError.statusCode = lastError?.status || lastError?.statusCode || 503;
+  throw finalError;
+}
+
+async function generateEnhancedText(systemPrompt, userContent) {
+  return runChatCompletionWithFallback({
+    models: getAiModels("OPENAI_ENHANCE_MODEL"),
+    timeoutMs: 12000,
+    requestBody: {
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userContent },
+      ],
+      max_tokens: 260,
+      temperature: 0.6,
+    },
+  });
 }
 
 function createEnhanceHandler(systemPrompt) {
@@ -187,24 +229,19 @@ Schema:
 Resume text:
 ${String(resumeText).trim()}`;
 
-    const response = await ai.chat.completions.create({
-      model: process.env.OPENAI_MODEL || process.env.OPENAI_MODEL_NAME,
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: userPrompt },
-      ],
-      response_format: { type: "json_object" },
+    const parsed = await runChatCompletionWithFallback({
+      models: getAiModels("OPENAI_MODEL"),
+      timeoutMs: 25000,
+      requestBody: {
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userPrompt },
+        ],
+        response_format: { type: "json_object" },
+      },
+      transformResponse: (rawContent) => parseAiJson(rawContent),
     });
 
-    const extractedContent = response?.choices?.[0]?.message?.content;
-    if (!extractedContent) {
-      return res.status(400).json({
-        success: false,
-        message: "AI did not return extracted resume data",
-      });
-    }
-
-    const parsed = parseAiJson(extractedContent);
     const sanitizedData = sanitizeExtractedResume(parsed);
 
     const activeTemplate = await ResumeTemplate.findOne({ isActive: true })
