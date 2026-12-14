@@ -14,6 +14,11 @@ import {
   setCache,
 } from "../utils/ttlCache.js";
 import { emitToPostRoom, initSocket } from "../config/socket.js";
+import {
+  errorHandler,
+  healthCheckHandler,
+  notFoundHandler,
+} from "../middlewares/errorHandler.middleware.js";
 import { optimizeImageUrl } from "../../Frontend/src/utils/imageUrl.js";
 
 test("ttlCache stores, expires, caches loaders, and invalidates prefixes", async () => {
@@ -116,4 +121,72 @@ test("optimizeImageUrl appends ImageKit transform safely without touching extern
   const external = "https://example.com/photo.jpg";
   assert.equal(optimizeImageUrl(external, { width: 1200 }), external);
   assert.equal(optimizeImageUrl(""), "");
+});
+
+test("healthCheckHandler, notFoundHandler, and global errorHandler return structured JSON", async () => {
+  const app = express();
+  app.use(express.json());
+  app.get("/api/health", healthCheckHandler);
+  app.get("/api/boom", () => {
+    const err = new Error("sensitive stack detail");
+    err.statusCode = 500;
+    throw err;
+  });
+  app.get("/api/dup", () => {
+    const err = new Error("duplicate");
+    err.code = 11000;
+    err.keyPattern = { email: 1 };
+    throw err;
+  });
+  app.get("/api/cast", () => {
+    const err = new Error("bad id");
+    err.name = "CastError";
+    err.path = "jobId";
+    throw err;
+  });
+  app.use(notFoundHandler);
+  app.use(errorHandler);
+
+  const server = http.createServer(app);
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+
+  const prevNodeEnv = process.env.NODE_ENV;
+  const origConsoleError = console.error;
+  console.error = () => {};
+
+  try {
+    const { port } = server.address();
+    const baseUrl = `http://127.0.0.1:${port}`;
+
+    const healthRes = await fetch(`${baseUrl}/api/health`);
+    const healthJson = await healthRes.json();
+    assert.equal(healthRes.status, 503);
+    assert.equal(healthJson.status, "degraded");
+    assert.equal(healthJson.database, "disconnected");
+
+    const missingRes = await fetch(`${baseUrl}/api/does-not-exist`);
+    const missingJson = await missingRes.json();
+    assert.equal(missingRes.status, 404);
+    assert.equal(missingJson.success, false);
+
+    const dupRes = await fetch(`${baseUrl}/api/dup`);
+    const dupJson = await dupRes.json();
+    assert.equal(dupRes.status, 409);
+    assert.equal(dupJson.message, "email already exists");
+
+    const castRes = await fetch(`${baseUrl}/api/cast`);
+    const castJson = await castRes.json();
+    assert.equal(castRes.status, 400);
+    assert.equal(castJson.message, "Invalid jobId");
+
+    process.env.NODE_ENV = "production";
+    const boomRes = await fetch(`${baseUrl}/api/boom`);
+    const boomJson = await boomRes.json();
+    assert.equal(boomRes.status, 500);
+    assert.equal(boomJson.message, "Internal server error");
+  } finally {
+    process.env.NODE_ENV = prevNodeEnv;
+    console.error = origConsoleError;
+    await new Promise((resolve) => server.close(resolve));
+  }
 });

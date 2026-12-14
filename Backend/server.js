@@ -5,8 +5,14 @@ import cors from 'cors'
 import helmet from 'helmet'
 import compression from 'compression'
 import { rateLimit } from 'express-rate-limit'
+import mongoose from 'mongoose'
 import connectDB from './config/db.js'
 import { initSocket } from './config/socket.js'
+import {
+    errorHandler,
+    healthCheckHandler,
+    notFoundHandler,
+} from './middlewares/errorHandler.middleware.js'
 import { seedAdminFromEnv } from './utils/seedAdmin.js'
 import { seedResumeTemplates } from './utils/seedResumeTemplates.js'
 import authRoutes from './routes/auth.routes.js'
@@ -27,6 +33,7 @@ import notificationRoutes from './routes/notification.routes.js'
 import searchRoutes from './routes/search.routes.js'
 import adminRoutes from './routes/admin.routes.js'
 const app = express();
+app.set("trust proxy", 1);
 const PORT = process.env.PORT || 3000;
 
 await connectDB();
@@ -69,6 +76,7 @@ const aiLimiter = rateLimit({
     message: { message: "Too many AI requests. Please wait a bit before trying again." },
 });
 
+app.get('/api/health', healthCheckHandler);
 app.use('/api/auth/login', authLimiter);
 app.use('/api/auth/admin/login', authLimiter);
 app.use('/api/auth/register', authLimiter);
@@ -90,11 +98,39 @@ app.use('/api/ai', aiLimiter, aiRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/search', searchRoutes);
 app.use('/api/admin', adminRoutes);
-
+app.use(notFoundHandler);
+app.use(errorHandler);
 
 const server = http.createServer(app);
-initSocket(server);
+const io = initSocket(server);
 
 server.listen(PORT,()=>{
     console.log(`app is running on ${PORT}`);
-})
+});
+
+let isShuttingDown = false;
+async function shutdown(signal) {
+    if (isShuttingDown) return;
+    isShuttingDown = true;
+    console.log(`Received ${signal}, shutting down gracefully...`);
+
+    const forceExitTimer = setTimeout(() => {
+        console.error("Forced shutdown after timeout.");
+        process.exit(1);
+    }, 10000);
+    forceExitTimer.unref();
+
+    try {
+        await new Promise((resolve) => io.close(() => resolve()));
+        await new Promise((resolve) => server.close(() => resolve()));
+        await mongoose.connection.close();
+        clearTimeout(forceExitTimer);
+        process.exit(0);
+    } catch (error) {
+        console.error("Error during shutdown:", error);
+        process.exit(1);
+    }
+}
+
+process.on("SIGINT", () => shutdown("SIGINT"));
+process.on("SIGTERM", () => shutdown("SIGTERM"));

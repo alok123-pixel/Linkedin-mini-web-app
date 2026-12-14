@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Routes, Route, Navigate } from "react-router-dom";
+import { Routes, Route } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 
 import ProtectedRoute from "./routes/ProtectedRoutes";
@@ -34,6 +34,7 @@ const CompanyProfile = lazy(() => import("./pages/company/companyprofile"));
 const AdminLanding = lazy(() => import("./pages/admin/AdminLanding"));
 const AdminHome = lazy(() => import("./pages/admin/AdminHome"));
 const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
+const NotFound = lazy(() => import("./pages/NotFound"));
 
 function App() {
   return (
@@ -90,7 +91,7 @@ function App() {
           <Route path="/" element={<Landing />} />
 
           {/* Not Found */}
-          <Route path="*" element={<Navigate to="/login" replace />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>
     </>
