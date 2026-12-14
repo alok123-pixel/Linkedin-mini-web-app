@@ -52,5 +52,7 @@ const userSchema = new mongoose.Schema(
         }
     },{timestamps:true});
 
+userSchema.index({ role: 1, status: 1, isVerified: 1 });
+
 const User = mongoose.model('User', userSchema);
 export default User;

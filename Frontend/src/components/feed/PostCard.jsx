@@ -547,6 +547,8 @@ function PostCard({
           <img
             src={post.image}
             alt="Post attachment"
+            loading="lazy"
+            decoding="async"
             className="max-h-[500px] w-full object-cover"
           />
         </div>

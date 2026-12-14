@@ -25,9 +25,13 @@ function parseCookies(cookieHeader = "") {
 }
 
 export function initSocket(httpServer) {
+  const allowedOrigin = (
+    process.env.ORIGIN || process.env.CLIENT_URL || "http://localhost:5173"
+  ).replace(/\/$/, "");
+
   io = new Server(httpServer, {
     cors: {
-      origin: process.env.ORIGIN,
+      origin: allowedOrigin,
       credentials: true,
     },
   });
@@ -42,9 +46,9 @@ export function initSocket(httpServer) {
       }
 
       const decoded = jwt.verify(token, process.env.ACCESS_TOKEN_SECRET);
-      const user = await User.findById(decoded.id).select(
-        "-password -refreshTokenHash"
-      );
+      const user = await User.findById(decoded.id)
+        .select("-password -refreshTokenHash")
+        .lean();
 
       if (!user || user.status !== "active") {
         return next(new Error("Unauthorized: invalid user"));

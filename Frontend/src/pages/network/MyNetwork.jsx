@@ -19,6 +19,7 @@ import Navbar from "../../components/layout/Navbar";
 import Sidebar from "../../components/layout/Sidebar";
 import VerifiedBadge from "../../components/common/VerifiedBadge";
 import api from "../../services/api";
+import { useDebounce } from "../../hooks/useDebounce";
 
 function getDisplaySubtitle(person) {
   if (person.role === "company") {
@@ -67,6 +68,7 @@ function MyNetwork() {
   const [incoming, setIncoming] = useState([]);
   const [outgoing, setOutgoing] = useState([]);
   const [search, setSearch] = useState(urlSearch);
+  const debouncedSearch = useDebounce(search, 300);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState(null);
 
@@ -77,7 +79,9 @@ function MyNetwork() {
   }, [urlSearch]);
 
   const refreshAll = useCallback(async () => {
-    const params = search.trim() ? { search: search.trim() } : {};
+    const params = debouncedSearch.trim()
+      ? { search: debouncedSearch.trim() }
+      : {};
     const [peopleRes, connRes, reqRes] = await Promise.all([
       api.get("/network/people", { params }),
       api.get("/network/connections"),
@@ -88,18 +92,21 @@ function MyNetwork() {
     setConnections(connRes.data.connections || []);
     setIncoming(reqRes.data.incoming || []);
     setOutgoing(reqRes.data.outgoing || []);
-  }, [search]);
+  }, [debouncedSearch]);
 
   useEffect(() => {
     let ignore = false;
+    const controller = new AbortController();
 
     const loadNetwork = async () => {
       try {
-        const params = search.trim() ? { search: search.trim() } : {};
+        const params = debouncedSearch.trim()
+          ? { search: debouncedSearch.trim() }
+          : {};
         const [peopleRes, connRes, reqRes] = await Promise.all([
-          api.get("/network/people", { params }),
-          api.get("/network/connections"),
-          api.get("/network/requests"),
+          api.get("/network/people", { params, signal: controller.signal }),
+          api.get("/network/connections", { signal: controller.signal }),
+          api.get("/network/requests", { signal: controller.signal }),
         ]);
 
         if (!ignore) {
@@ -109,7 +116,7 @@ function MyNetwork() {
           setOutgoing(reqRes.data.outgoing || []);
         }
       } catch (error) {
-        if (!ignore) {
+        if (!ignore && error?.code !== "ERR_CANCELED") {
           toast.error(
             error.response?.data?.message || "Unable to load network."
           );
@@ -123,8 +130,9 @@ function MyNetwork() {
 
     return () => {
       ignore = true;
+      controller.abort();
     };
-  }, [search]);
+  }, [debouncedSearch]);
 
   const handleConnect = async (userId) => {
     try {

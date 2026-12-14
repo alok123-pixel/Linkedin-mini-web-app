@@ -6,6 +6,7 @@ import { ArrowLeft } from "lucide-react";
 import Navbar from "../../components/layout/Navbar";
 import Sidebar from "../../components/layout/Sidebar";
 import PostCard from "../../components/feed/PostCard";
+import { PostCardSkeleton } from "../../components/common/PageSkeleton";
 
 import api from "../../services/api";
 
@@ -158,12 +159,12 @@ function Feed() {
             </div>
           )}
 
-          {/* Loading */}
+          {/* Loading Skeleton */}
           {loading && (
-            <div className="rounded-2xl border border-gray-200 bg-white p-8 text-center shadow-sm">
-              <p className="text-sm text-gray-500">
-                Loading posts...
-              </p>
+            <div className="space-y-5">
+              <PostCardSkeleton showImage />
+              {!focusedPostId && <PostCardSkeleton showImage={false} />}
+              {!focusedPostId && <PostCardSkeleton showImage />}
             </div>
           )}
 

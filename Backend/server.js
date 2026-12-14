@@ -32,8 +32,12 @@ await seedResumeTemplates();
 
 app.use(express.json({ limit: "10mb" }));
 app.use(cookieParser());
+const allowedOrigin = (
+    process.env.ORIGIN || process.env.CLIENT_URL || "http://localhost:5173"
+).replace(/\/$/, "");
+
 app.use(cors({
-    origin: process.env.ORIGIN ,
+    origin: allowedOrigin,
     credentials: true,
 }));
 

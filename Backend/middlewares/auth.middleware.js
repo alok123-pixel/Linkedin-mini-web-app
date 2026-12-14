@@ -22,9 +22,9 @@ export const protect = async (req, res, next) => {
     );
 
     // 3. Find user in database
-    const user = await User.findById(decoded.id).select(
-      "-password -refreshTokenHash"
-    );
+    const user = await User.findById(decoded.id)
+      .select("-password -refreshTokenHash")
+      .lean();
 
     if (!user) {
       return res.status(401).json({

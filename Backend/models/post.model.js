@@ -31,6 +31,9 @@ const postSchema = new mongoose.Schema(
   }
 );
 
+postSchema.index({ status: 1, createdAt: -1 });
+postSchema.index({ author: 1, status: 1, createdAt: -1 });
+
 const Post = mongoose.model("Post", postSchema);
 
 export default Post;

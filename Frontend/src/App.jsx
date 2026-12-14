@@ -1,86 +1,94 @@
-import {Routes,Route,Navigate} from 'react-router-dom'
-import Login from './pages/auth/Login';
-import Register from './pages/auth/register';
-import ProtectedRoute from './routes/ProtectedRoutes';
-import Feed from './pages/feed/Feed';
-import CandidateProfile from './pages/candidate.jsx/CandidateProfile';
-import CompanyProfile from './pages/company/companyprofile';
-import Jobs from './pages/jobs/Jobs';
-import MyNetwork from './pages/network/MyNetwork';
-import UserProfile from './pages/network/UserProfile';
-import MyPosts from './pages/feed/MyPosts';
-import SavedPosts from './pages/saved/SavedPosts';
-import ResumeDashboard from './pages/resume/ResumeDashboard';
-import ResumeBuilder from './pages/resume/ResumeBuilder';
-import PublicResume from './pages/resume/PublicResume';
-import Landing from './pages/Landing';
-import Notifications from './pages/notifications/Notifications';
-import SearchResults from './pages/search/SearchResults';
-import AdminDashboard from './pages/admin/AdminDashboard';
-import AdminHome from './pages/admin/AdminHome';
-import AdminLanding from './pages/admin/AdminLanding';
-import AdminLogin from './pages/admin/AdminLogin';
-import ForgotPassword from './pages/auth/ForgotPassword';
-import ResetPassword from './pages/auth/ResetPassword';
-import {Toaster} from 'react-hot-toast'
+import { lazy, Suspense } from "react";
+import { Routes, Route, Navigate } from "react-router-dom";
+import { Toaster } from "react-hot-toast";
 
+import ProtectedRoute from "./routes/ProtectedRoutes";
+import { AppPageSkeleton } from "./components/common/PageSkeleton";
 
+const Landing = lazy(() => import("./pages/Landing"));
+const Login = lazy(() => import("./pages/auth/Login"));
+const AdminLogin = lazy(() => import("./pages/admin/AdminLogin"));
+const Register = lazy(() => import("./pages/auth/register"));
+const ForgotPassword = lazy(() => import("./pages/auth/ForgotPassword"));
+const ResetPassword = lazy(() => import("./pages/auth/ResetPassword"));
+const PublicResume = lazy(() => import("./pages/resume/PublicResume"));
+
+const Feed = lazy(() => import("./pages/feed/Feed"));
+const MyPosts = lazy(() => import("./pages/feed/MyPosts"));
+const SavedPosts = lazy(() => import("./pages/saved/SavedPosts"));
+const Jobs = lazy(() => import("./pages/jobs/Jobs"));
+const MyNetwork = lazy(() => import("./pages/network/MyNetwork"));
+const UserProfile = lazy(() => import("./pages/network/UserProfile"));
+const Notifications = lazy(() => import("./pages/notifications/Notifications"));
+const SearchResults = lazy(() => import("./pages/search/SearchResults"));
+
+const CandidateProfile = lazy(
+  () => import("./pages/candidate.jsx/CandidateProfile")
+);
+const ResumeDashboard = lazy(() => import("./pages/resume/ResumeDashboard"));
+const ResumeBuilder = lazy(() => import("./pages/resume/ResumeBuilder"));
+
+const CompanyProfile = lazy(() => import("./pages/company/companyprofile"));
+
+const AdminLanding = lazy(() => import("./pages/admin/AdminLanding"));
+const AdminHome = lazy(() => import("./pages/admin/AdminHome"));
+const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
 
 function App() {
   return (
     <>
-    <Toaster position="top-right" />
-     <Routes>
-       {/* Public routes */}
-       <Route path='/login' element={<Login/>} />
-       <Route path='/admin/login' element={<AdminLogin/>} />
-       <Route path='/register' element={<Register/>} />
-       <Route path='/forgot-password' element={<ForgotPassword/>} />
-       <Route path='/reset-password/:token' element={<ResetPassword/>} />
-       <Route path='/resumes/:id' element={<PublicResume/>} />
+      <Toaster position="top-right" />
+      <Suspense fallback={<AppPageSkeleton />}>
+        <Routes>
+          {/* Public routes */}
+          <Route path="/login" element={<Login />} />
+          <Route path="/admin/login" element={<AdminLogin />} />
+          <Route path="/register" element={<Register />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/reset-password/:token" element={<ResetPassword />} />
+          <Route path="/resumes/:id" element={<PublicResume />} />
 
-       {/* Protected routes */}
-       <Route element={<ProtectedRoute/>}>
-         <Route path='/jobs' element={<Jobs/>} />
-         <Route path='/notifications' element={<Notifications/>} />
-         <Route path='/search' element={<SearchResults/>} />
-       </Route>
+          {/* Protected routes */}
+          <Route element={<ProtectedRoute />}>
+            <Route path="/jobs" element={<Jobs />} />
+            <Route path="/notifications" element={<Notifications />} />
+            <Route path="/search" element={<SearchResults />} />
+          </Route>
 
-       <Route element={<ProtectedRoute allowedRoles={["candidate", "company"]} />}>
-         <Route path='/feed' element={<Feed/>} />
-         <Route path='/saved-posts' element={<SavedPosts/>} />
-         <Route path='/network' element={<MyNetwork/>} />
-         <Route path='/profile/:userId' element={<UserProfile/>} />
-         <Route path='/my-posts' element={<MyPosts/>} />
-       </Route>
+          <Route
+            element={<ProtectedRoute allowedRoles={["candidate", "company"]} />}
+          >
+            <Route path="/feed" element={<Feed />} />
+            <Route path="/saved-posts" element={<SavedPosts />} />
+            <Route path="/network" element={<MyNetwork />} />
+            <Route path="/profile/:userId" element={<UserProfile />} />
+            <Route path="/my-posts" element={<MyPosts />} />
+          </Route>
 
-       <Route element={<ProtectedRoute allowedRoles={["candidate"]} />}>
-         <Route path="/candidate/profile" element={<CandidateProfile />} />
-         <Route path="/resume-builder" element={<ResumeDashboard />} />
-         <Route path="/resume-builder/:id" element={<ResumeBuilder />} />
-       </Route>
+          <Route element={<ProtectedRoute allowedRoles={["candidate"]} />}>
+            <Route path="/candidate/profile" element={<CandidateProfile />} />
+            <Route path="/resume-builder" element={<ResumeDashboard />} />
+            <Route path="/resume-builder/:id" element={<ResumeBuilder />} />
+          </Route>
 
-       <Route element={<ProtectedRoute allowedRoles={["company"]} />}>
-         <Route path="/company/profile" element={<CompanyProfile />} />
-       </Route>
+          <Route element={<ProtectedRoute allowedRoles={["company"]} />}>
+            <Route path="/company/profile" element={<CompanyProfile />} />
+          </Route>
 
-       <Route element={<ProtectedRoute allowedRoles={["admin"]} />}>
-         <Route path="/admin/landing" element={<AdminLanding />} />
-         <Route path="/admin/home" element={<AdminHome />} />
-         <Route path="/admin" element={<AdminDashboard />} />
-       </Route>
+          <Route element={<ProtectedRoute allowedRoles={["admin"]} />}>
+            <Route path="/admin/landing" element={<AdminLanding />} />
+            <Route path="/admin/home" element={<AdminHome />} />
+            <Route path="/admin" element={<AdminDashboard />} />
+          </Route>
 
-       {/* Default route */}
-       <Route path='/' element={<Landing/>} />
+          {/* Default route */}
+          <Route path="/" element={<Landing />} />
 
-
-       {/* Not Found */}
-      <Route path="*" element={<Navigate to="/login" replace />} />
-
-
-
-     </Routes>
-     </>
+          {/* Not Found */}
+          <Route path="*" element={<Navigate to="/login" replace />} />
+        </Routes>
+      </Suspense>
+    </>
   );
 }
 

@@ -25,6 +25,7 @@ import {
 } from "../../components/jobs/jobConstants";
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
+import { useDebounce } from "../../hooks/useDebounce";
 
 const APPLICATION_BADGE_STYLES = {
   pending: "bg-amber-50 text-amber-700",
@@ -56,6 +57,9 @@ function Jobs() {
   const [departmentFilter, setDepartmentFilter] = useState("");
   const [minSalaryFilter, setMinSalaryFilter] = useState("");
   const [experienceFilter, setExperienceFilter] = useState("");
+
+  const debouncedSearch = useDebounce(search, 300);
+  const debouncedLocation = useDebounce(locationFilter, 300);
 
   const hasActiveJobFilters =
     Boolean(search.trim()) ||
@@ -96,9 +100,9 @@ function Jobs() {
 
   const fetchBrowseJobs = useCallback(async () => {
     const params = {};
-    if (search.trim()) params.search = search.trim();
+    if (debouncedSearch.trim()) params.search = debouncedSearch.trim();
     if (employmentType) params.employmentType = employmentType;
-    if (locationFilter.trim()) params.location = locationFilter.trim();
+    if (debouncedLocation.trim()) params.location = debouncedLocation.trim();
     if (departmentFilter) params.department = departmentFilter;
     if (minSalaryFilter) params.minSalary = minSalaryFilter;
     if (experienceFilter) params.candidateExperience = experienceFilter;
@@ -106,9 +110,9 @@ function Jobs() {
     const response = await api.get("/jobs", { params });
     setJobs(response.data.jobs || []);
   }, [
-    search,
+    debouncedSearch,
     employmentType,
-    locationFilter,
+    debouncedLocation,
     departmentFilter,
     minSalaryFilter,
     experienceFilter,
@@ -126,30 +130,40 @@ function Jobs() {
 
   useEffect(() => {
     let ignore = false;
+    const controller = new AbortController();
 
     const loadData = async () => {
       try {
         if (activeTab === "browse") {
           const params = {};
-          if (search.trim()) params.search = search.trim();
+          if (debouncedSearch.trim()) params.search = debouncedSearch.trim();
           if (employmentType) params.employmentType = employmentType;
-          if (locationFilter.trim()) params.location = locationFilter.trim();
+          if (debouncedLocation.trim()) {
+            params.location = debouncedLocation.trim();
+          }
           if (departmentFilter) params.department = departmentFilter;
           if (minSalaryFilter) params.minSalary = minSalaryFilter;
           if (experienceFilter) {
             params.candidateExperience = experienceFilter;
           }
-          const response = await api.get("/jobs", { params });
+          const response = await api.get("/jobs", {
+            params,
+            signal: controller.signal,
+          });
           if (!ignore) setJobs(response.data.jobs || []);
         } else if (activeTab === "my-jobs" && isCompany) {
-          const response = await api.get("/jobs/my");
+          const response = await api.get("/jobs/my", {
+            signal: controller.signal,
+          });
           if (!ignore) setMyJobs(response.data.jobs || []);
         } else if (activeTab === "applications" && isCandidate) {
-          const response = await api.get("/applications/my");
+          const response = await api.get("/applications/my", {
+            signal: controller.signal,
+          });
           if (!ignore) setMyApplications(response.data.applications || []);
         }
       } catch (error) {
-        if (!ignore) {
+        if (!ignore && error?.code !== "ERR_CANCELED") {
           toast.error(
             error.response?.data?.message || "Unable to load jobs data."
           );
@@ -163,12 +177,13 @@ function Jobs() {
 
     return () => {
       ignore = true;
+      controller.abort();
     };
   }, [
     activeTab,
-    search,
+    debouncedSearch,
     employmentType,
-    locationFilter,
+    debouncedLocation,
     departmentFilter,
     minSalaryFilter,
     experienceFilter,

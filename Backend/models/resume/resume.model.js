@@ -122,5 +122,7 @@ const resumeSchema = new mongoose.Schema(
     },
     {timestamps:true})
 
+resumeSchema.index({ candidate: 1, createdAt: -1 });
+
     const Resume = mongoose.model('Resume', resumeSchema);
     export default Resume;

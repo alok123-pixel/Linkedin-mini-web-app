@@ -1,17 +1,14 @@
-import { Navigate,Outlet } from "react-router-dom";
+import { Navigate, Outlet } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { AppPageSkeleton } from "../components/common/PageSkeleton";
 
-const ProtectedRoute = ({allowedRoles}) =>{
-    const {user, loading} = useAuth()
+const ProtectedRoute = ({ allowedRoles }) => {
+  const { user, loading } = useAuth();
 
-    // checking the authentication
-    if(loading){
-        return(
-            <div className="flex min-h-screen items-center justify-center">
-                <p className="text-lg font-medium text-gray-600">checking authentication please wait...</p>
-            </div>
-        );
-    }
+  // checking the authentication
+  if (loading) {
+    return <AppPageSkeleton />;
+  }
 
 
     //redirecting the unauthenticated user
