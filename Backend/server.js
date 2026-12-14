@@ -2,6 +2,9 @@ import http from 'node:http'
 import express from 'express'
 import './config/env.js'
 import cors from 'cors'
+import helmet from 'helmet'
+import compression from 'compression'
+import { rateLimit } from 'express-rate-limit'
 import connectDB from './config/db.js'
 import { initSocket } from './config/socket.js'
 import { seedAdminFromEnv } from './utils/seedAdmin.js'
@@ -30,6 +33,10 @@ await connectDB();
 await seedAdminFromEnv();
 await seedResumeTemplates();
 
+app.use(helmet({
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+}));
+app.use(compression());
 app.use(express.json({ limit: "10mb" }));
 app.use(cookieParser());
 const allowedOrigin = (
@@ -46,6 +53,27 @@ app.get('/', (req,res)=>{
     res.send('server is ready');
 })
 
+const authLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 20,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { message: "Too many authentication attempts. Please try again in 15 minutes." },
+});
+
+const aiLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 30,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { message: "Too many AI requests. Please wait a bit before trying again." },
+});
+
+app.use('/api/auth/login', authLimiter);
+app.use('/api/auth/admin/login', authLimiter);
+app.use('/api/auth/register', authLimiter);
+app.use('/api/auth/forgot-password', authLimiter);
+app.use('/api/auth/reset-password', authLimiter);
 app.use('/api/auth', authRoutes);
 app.use('/api/candidates',candidateRoutes);
 app.use('/api/companies',companyRoutes);
@@ -58,7 +86,7 @@ app.use('/api/applications', applicationRoutes);
 app.use('/api/network', networkRoutes);
 app.use('/api/resumes', resumeRoutes);
 app.use('/api/upload', uploadRoutes);
-app.use('/api/ai', aiRoutes);
+app.use('/api/ai', aiLimiter, aiRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/search', searchRoutes);
 app.use('/api/admin', adminRoutes);

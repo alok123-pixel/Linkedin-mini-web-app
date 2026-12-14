@@ -1,43 +1,53 @@
 
 import {
-  createContext,
   useCallback,
-  useContext,
   useState,
   useEffect,
 } from "react";
 
 import api from "../services/api";
-
-const AuthContext = createContext(null);
+import { AuthContext } from "./authContextObject";
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Check existing authentication session
-  const checkAuth = async () => {
-    try {
-      const response = await api.get("/auth/me");
-      setUser(response.data.user);
-    } catch (error) {
-      // If access token is expired, try refreshing it
-      try {
-        await api.post("/auth/refresh");
-
-        const response = await api.get("/auth/me");
-        setUser(response.data.user);
-      } catch (refreshError) {
-        setUser(null);
-      }
-    } finally {
-      setLoading(false);
-    }
-  };
-
   // Run once when application loads
   useEffect(() => {
-    checkAuth();
+    let ignore = false;
+
+    const initAuth = async () => {
+      try {
+        const response = await api.get("/auth/me");
+        if (!ignore) {
+          setUser(response.data.user);
+        }
+      } catch {
+        // If access token is expired, try refreshing it
+        try {
+          await api.post("/auth/refresh");
+
+          const response = await api.get("/auth/me");
+          if (!ignore) {
+            setUser(response.data.user);
+          }
+        } catch {
+          if (!ignore) {
+            setUser(null);
+          }
+        }
+      } finally {
+        if (!ignore) {
+          setLoading(false);
+        }
+      }
+    };
+
+    initAuth();
+
+    return () => {
+      ignore = true;
+    };
   }, []);
 
   // Login (Candidate / Company)
@@ -92,5 +102,3 @@ export const AuthProvider = ({ children }) => {
     </AuthContext.Provider>
   );
 };
-
-export const useAuth = () => useContext(AuthContext);

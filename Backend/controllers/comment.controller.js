@@ -2,7 +2,7 @@ import Comment from "../models/comment.model.js";
 import Post from "../models/post.model.js";
 import { createNotification } from "../utils/createNotification.js";
 import { attachAuthorProfileImages } from "../utils/authorProfileEnrichment.js";
-import { emitToAll } from "../config/socket.js";
+import { emitToPostRoom } from "../config/socket.js";
 
 
 // Add comment
@@ -47,7 +47,7 @@ export const addComment = async(req,res,next)=>{
      const [enrichedComment] = await attachAuthorProfileImages([comment.toObject()]);
      const totalComments = await Comment.countDocuments({ post: id });
 
-     emitToAll("comment:new", {
+     emitToPostRoom(id, "comment:new", {
        postId: id.toString(),
        comment: enrichedComment,
        totalComments,
@@ -117,7 +117,7 @@ export const delteComment = async(req,res,next) =>{
          await comment.deleteOne();
 
          const totalComments = await Comment.countDocuments({ post: postId });
-         emitToAll("comment:deleted", {
+         emitToPostRoom(postId, "comment:deleted", {
            postId,
            commentId: commentId.toString(),
            totalComments,

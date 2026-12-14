@@ -12,6 +12,7 @@ import AuditLog from "../models/audit/audit.model.js";
 import CompanyProfile from "../models/companyprofile.model.js";
 import Connection from "../models/connection.model.js";
 import { createNotification } from "../utils/createNotification.js";
+import { getOrSetCache, invalidateCachePrefix } from "../utils/ttlCache.js";
 
 function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -36,76 +37,88 @@ async function recordAuditLog({
     });
   } catch (error) {
     console.error("Failed to record audit log:", error.message);
+  } finally {
+    invalidateCachePrefix("admin:");
+    if (targetType === "resume") {
+      invalidateCachePrefix("templates:");
+    }
   }
 }
 
 // PLATFORM OVERVIEW STATS
 export const getAdminStats = async (req, res, next) => {
   try {
-    const [
-      totalUsers,
-      candidatesCount,
-      companiesCount,
-      verifiedCompanies,
-      restrictedUsers,
-      totalPosts,
-      restrictedPosts,
-      totalJobs,
-      activeJobs,
-      restrictedJobs,
-      totalApplications,
-      totalResumes,
-      totalTemplates,
-      activeTemplates,
-      totalAuditLogs,
-    ] = await Promise.all([
-      User.countDocuments(),
-      User.countDocuments({ role: "candidate" }),
-      User.countDocuments({ role: "company" }),
-      User.countDocuments({ role: "company", isVerified: true }),
-      User.countDocuments({ status: "restricted" }),
-      Post.countDocuments(),
-      Post.countDocuments({ status: "restricted" }),
-      Job.countDocuments(),
-      Job.countDocuments({ status: "active" }),
-      Job.countDocuments({ status: "restricted" }),
-      Application.countDocuments(),
-      Resume.countDocuments(),
-      ResumeTemplate.countDocuments(),
-      ResumeTemplate.countDocuments({ isActive: true }),
-      AuditLog.countDocuments(),
-    ]);
+    const payload = await getOrSetCache("admin:stats", 30 * 1000, async () => {
+      const [
+        totalUsers,
+        candidatesCount,
+        companiesCount,
+        verifiedCompanies,
+        restrictedUsers,
+        totalPosts,
+        restrictedPosts,
+        totalJobs,
+        activeJobs,
+        restrictedJobs,
+        totalApplications,
+        totalResumes,
+        totalTemplates,
+        activeTemplates,
+        totalAuditLogs,
+      ] = await Promise.all([
+        User.countDocuments(),
+        User.countDocuments({ role: "candidate" }),
+        User.countDocuments({ role: "company" }),
+        User.countDocuments({ role: "company", isVerified: true }),
+        User.countDocuments({ status: "restricted" }),
+        Post.countDocuments(),
+        Post.countDocuments({ status: "restricted" }),
+        Job.countDocuments(),
+        Job.countDocuments({ status: "active" }),
+        Job.countDocuments({ status: "restricted" }),
+        Application.countDocuments(),
+        Resume.countDocuments(),
+        ResumeTemplate.countDocuments(),
+        ResumeTemplate.countDocuments({ isActive: true }),
+        AuditLog.countDocuments(),
+      ]);
 
-    return res.status(200).json({
-      success: true,
-      stats: {
-        users: {
-          total: totalUsers,
-          candidates: candidatesCount,
-          companies: companiesCount,
-          verifiedCompanies,
-          unverifiedCompanies: Math.max(0, companiesCount - verifiedCompanies),
-          restricted: restrictedUsers,
+      return {
+        success: true,
+        stats: {
+          users: {
+            total: totalUsers,
+            candidates: candidatesCount,
+            companies: companiesCount,
+            verifiedCompanies,
+            unverifiedCompanies: Math.max(
+              0,
+              companiesCount - verifiedCompanies
+            ),
+            restricted: restrictedUsers,
+          },
+          posts: {
+            total: totalPosts,
+            active: totalPosts - restrictedPosts,
+            restricted: restrictedPosts,
+          },
+          jobs: {
+            total: totalJobs,
+            active: activeJobs,
+            restricted: restrictedJobs,
+          },
+          applications: totalApplications,
+          resumes: totalResumes,
+          templates: {
+            total: totalTemplates,
+            active: activeTemplates,
+          },
+          auditLogs: totalAuditLogs,
         },
-        posts: {
-          total: totalPosts,
-          active: totalPosts - restrictedPosts,
-          restricted: restrictedPosts,
-        },
-        jobs: {
-          total: totalJobs,
-          active: activeJobs,
-          restricted: restrictedJobs,
-        },
-        applications: totalApplications,
-        resumes: totalResumes,
-        templates: {
-          total: totalTemplates,
-          active: activeTemplates,
-        },
-        auditLogs: totalAuditLogs,
-      },
+      };
     });
+
+    return res.status(200).json(payload);
   } catch (error) {
     next(error);
   }
@@ -551,9 +564,14 @@ function toSlug(value = "") {
 // LIST ALL RESUME TEMPLATES FOR ADMIN
 export const getAdminResumeTemplates = async (req, res, next) => {
   try {
-    const templates = await ResumeTemplate.find()
-      .sort({ createdAt: 1 })
-      .lean();
+    const templates = await getOrSetCache(
+      "templates:admin",
+      5 * 60 * 1000,
+      async () =>
+        ResumeTemplate.find()
+          .sort({ createdAt: 1 })
+          .lean()
+    );
 
     return res.status(200).json({
       success: true,
@@ -924,6 +942,8 @@ export const getAdminAnalytics = async (req, res, next) => {
       : "";
     const verifiedOnly = req.query.verifiedOnly === "true";
 
+    const cacheKey = `admin:analytics:${period}:${days}:${roleFilter || "all"}:${jobStatusFilter || "all"}:${verifiedOnly}`;
+    const payload = await getOrSetCache(cacheKey, 30 * 1000, async () => {
     const now = new Date();
     const {
       startDate,
@@ -1109,7 +1129,7 @@ export const getAdminAnalytics = async (req, res, next) => {
       count: item.count,
     }));
 
-    return res.status(200).json({
+    return {
       success: true,
       generatedAt: new Date().toISOString(),
       filters: {
@@ -1142,7 +1162,10 @@ export const getAdminAnalytics = async (req, res, next) => {
       recentUsers,
       recentApplications,
       recentAuditLogs,
+    };
     });
+
+    return res.status(200).json(payload);
   } catch (error) {
     next(error);
   }

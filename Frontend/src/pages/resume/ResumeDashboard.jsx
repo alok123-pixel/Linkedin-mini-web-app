@@ -15,8 +15,7 @@ import {
 import Navbar from "../../components/layout/Navbar";
 import SendResumeEmailModal from "../../components/resume/SendResumeEmailModal";
 import api from "../../services/api";
-import { useAuth } from "../../context/AuthContext";
-import pdfToText from "react-pdftotext";
+import { useAuth } from "../../context/authContextObject";
 
 const CARD_COLORS = [
   "#9333EA",
@@ -118,9 +117,13 @@ function ResumeDashboard() {
         title.trim() || fallbackTitle || "Uploaded Resume";
 
       if (lowerName.endsWith(".pdf") || lowerName.endsWith(".txt")) {
-        const resumeText = lowerName.endsWith(".pdf")
-          ? await pdfToText(selectedFile)
-          : await selectedFile.text();
+        let resumeText = "";
+        if (lowerName.endsWith(".pdf")) {
+          const { default: pdfToText } = await import("react-pdftotext");
+          resumeText = await pdfToText(selectedFile);
+        } else {
+          resumeText = await selectedFile.text();
+        }
 
         if (!resumeText || !resumeText.trim()) {
           toast.error("Could not extract readable text from this file.");

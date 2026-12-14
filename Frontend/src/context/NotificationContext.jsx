@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { io } from "socket.io-client";
 import toast from "react-hot-toast";
 
 import api from "../services/api";
-import { useAuth } from "./AuthContext";
+import { useAuth } from "./authContextObject";
 import { NotificationContext } from "./notificationContextObject";
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:3000/api";
@@ -14,6 +14,47 @@ export const NotificationProvider = ({ children }) => {
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);
+  const socketRef = useRef(null);
+  const joinedPostRoomsRef = useRef(new Map());
+
+  useEffect(() => {
+    const rooms = joinedPostRoomsRef.current;
+
+    const handleJoinPostRoom = (event) => {
+      const postId = event.detail?.postId;
+      if (!postId) return;
+
+      const count = rooms.get(postId) || 0;
+      rooms.set(postId, count + 1);
+
+      if (count === 0 && socketRef.current?.connected) {
+        socketRef.current.emit("post:join", postId);
+      }
+    };
+
+    const handleLeavePostRoom = (event) => {
+      const postId = event.detail?.postId;
+      if (!postId) return;
+
+      const count = rooms.get(postId) || 0;
+      if (count <= 1) {
+        rooms.delete(postId);
+        if (socketRef.current?.connected) {
+          socketRef.current.emit("post:leave", postId);
+        }
+      } else {
+        rooms.set(postId, count - 1);
+      }
+    };
+
+    window.addEventListener("socket:post:join", handleJoinPostRoom);
+    window.addEventListener("socket:post:leave", handleLeavePostRoom);
+
+    return () => {
+      window.removeEventListener("socket:post:join", handleJoinPostRoom);
+      window.removeEventListener("socket:post:leave", handleLeavePostRoom);
+    };
+  }, []);
 
   const fetchNotifications = useCallback(
     async ({ limit = 20, unreadOnly = false } = {}) => {
@@ -106,6 +147,13 @@ export const NotificationProvider = ({ children }) => {
       withCredentials: true,
       transports: ["websocket"],
     });
+    socketRef.current = socket;
+
+    socket.on("connect", () => {
+      for (const postId of joinedPostRoomsRef.current.keys()) {
+        socket.emit("post:join", postId);
+      }
+    });
 
     socket.on("notification:new", (payload) => {
       const incoming = payload?.notification;
@@ -182,6 +230,9 @@ export const NotificationProvider = ({ children }) => {
 
     return () => {
       ignore = true;
+      if (socketRef.current === socket) {
+        socketRef.current = null;
+      }
       socket.disconnect();
     };
   }, [user]);

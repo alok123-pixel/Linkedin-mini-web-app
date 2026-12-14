@@ -1,10 +1,8 @@
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Loader2 } from "lucide-react";
 
-import Navbar from "../../components/layout/Navbar";
-import Sidebar from "../../components/layout/Sidebar";
 import PostCard from "../../components/feed/PostCard";
 import { PostCardSkeleton } from "../../components/common/PageSkeleton";
 
@@ -18,15 +16,18 @@ function Feed() {
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [page, setPage] = useState(1);
+  const [hasNextPage, setHasNextPage] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
 
-  // Fetch all feed posts or single focused post from notification
-  const fetchPosts = useCallback(async () => {
+  const handleRetry = async () => {
+    setLoading(true);
+    setError("");
     try {
       const response = focusedPostId
         ? await api.get(`/posts/${focusedPostId}`)
-        : await api.get("/posts");
+        : await api.get("/posts", { params: { page: 1, limit: 10 } });
 
-      setError("");
       setPosts(
         focusedPostId
           ? response.data.post
@@ -34,18 +35,47 @@ function Feed() {
             : []
           : response.data.posts || []
       );
-    } catch (error) {
-      setPosts([]);
-      setError(
-        error.response?.data?.message || "Unable to load posts."
+      setPage(1);
+      setHasNextPage(
+        focusedPostId ? false : Boolean(response.data.pagination?.hasNextPage)
       );
+    } catch (err) {
+      setPosts([]);
+      setHasNextPage(false);
+      setError(err.response?.data?.message || "Unable to load posts.");
     } finally {
       setLoading(false);
     }
-  }, [focusedPostId]);
+  };
+
+  const handleLoadMore = async () => {
+    if (loadingMore || !hasNextPage || focusedPostId) return;
+
+    const nextPage = page + 1;
+    setLoadingMore(true);
+    try {
+      const response = await api.get("/posts", {
+        params: { page: nextPage, limit: 10 },
+      });
+      const nextPosts = response.data.posts || [];
+      setPosts((previousPosts) => {
+        const existingIds = new Set(previousPosts.map((item) => item._id));
+        const incoming = nextPosts.filter((item) => !existingIds.has(item._id));
+        return [...previousPosts, ...incoming];
+      });
+      setPage(nextPage);
+      setHasNextPage(Boolean(response.data.pagination?.hasNextPage));
+    } catch (err) {
+      setError(err.response?.data?.message || "Unable to load more posts.");
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   const handleShowAllPosts = () => {
     setLoading(true);
+    setPage(1);
+    setHasNextPage(false);
     setSearchParams({});
   };
 
@@ -57,7 +87,7 @@ function Feed() {
       try {
         const response = focusedPostId
           ? await api.get(`/posts/${focusedPostId}`)
-          : await api.get("/posts");
+          : await api.get("/posts", { params: { page: 1, limit: 10 } });
 
         if (ignore) return;
         setError("");
@@ -68,9 +98,14 @@ function Feed() {
               : []
             : response.data.posts || []
         );
+        setPage(1);
+        setHasNextPage(
+          focusedPostId ? false : Boolean(response.data.pagination?.hasNextPage)
+        );
       } catch (error) {
         if (ignore) return;
         setPosts([]);
+        setHasNextPage(false);
         setError(
           error.response?.data?.message || "Unable to load posts."
         );
@@ -109,20 +144,9 @@ function Feed() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f3f5f8]">
-
-      {/* Navbar */}
-      <Navbar />
-
-      <main className="mx-auto grid max-w-7xl grid-cols-1 items-start gap-6 px-4 py-6 md:grid-cols-12 lg:items-start">
-
-        {/* Left Sidebar */}
-        <div className="w-full md:col-span-4 lg:col-span-3 lg:sticky lg:top-24 lg:self-start">
-          <Sidebar />
-        </div>
-
-        {/* Main Feed */}
-        <div className="min-w-0 space-y-5 md:col-span-8 lg:col-span-6">
+    <>
+      {/* Main Feed */}
+      <div className="min-w-0 space-y-5 md:col-span-8 lg:col-span-6">
 
           {/* Feed Heading */}
           {focusedPostId ? (
@@ -174,7 +198,7 @@ function Feed() {
               <p className="text-sm">{error}</p>
 
               <button
-                onClick={fetchPosts}
+                onClick={handleRetry}
                 className="mt-2 font-semibold underline"
               >
                 Retry
@@ -219,6 +243,20 @@ function Feed() {
             />
           ))}
 
+          {!loading && !focusedPostId && hasNextPage && (
+            <div className="flex justify-center pt-1">
+              <button
+                type="button"
+                onClick={handleLoadMore}
+                disabled={loadingMore}
+                className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-5 py-2.5 text-sm font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {loadingMore && <Loader2 size={15} className="animate-spin" />}
+                {loadingMore ? "Loading more posts..." : "Load More Posts"}
+              </button>
+            </div>
+          )}
+
         </div>
 
         {/* Right Sidebar */}
@@ -248,8 +286,7 @@ function Feed() {
 
         </div>
 
-      </main>
-    </div>
+    </>
   );
 }
 

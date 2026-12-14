@@ -17,7 +17,7 @@ import {
   SquarePen,
 } from "lucide-react";
 
-import { useAuth } from "../../context/AuthContext";
+import { useAuth } from "../../context/authContextObject";
 import { useNotifications } from "../../context/notificationContextObject";
 import api from "../../services/api";
 import UserAvatar from "../common/UserAvatar";

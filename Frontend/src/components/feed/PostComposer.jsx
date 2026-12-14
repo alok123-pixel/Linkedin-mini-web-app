@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Send } from "lucide-react";
 import api from "../../services/api";
-import { useAuth } from "../../context/AuthContext";
+import { useAuth } from "../../context/authContextObject";
 import ImageUploadField from "../ImageUploadField";
 import UserAvatar from "../common/UserAvatar";
 

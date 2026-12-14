@@ -19,7 +19,9 @@ async function getConnectionMap(myId, peerIds) {
       { requester: myId, recipient: { $in: peerIds } },
       { recipient: myId, requester: { $in: peerIds } },
     ],
-  }).lean();
+  })
+    .select("requester recipient status")
+    .lean();
 
   const myIdStr = myId.toString();
 

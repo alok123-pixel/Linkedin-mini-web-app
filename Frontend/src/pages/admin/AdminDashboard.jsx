@@ -31,7 +31,7 @@ import Sidebar from "../../components/layout/Sidebar";
 import TemplateFormModal from "../../components/admin/TemplateFormModal";
 import VerifiedBadge from "../../components/common/VerifiedBadge";
 import api from "../../services/api";
-import { useAuth } from "../../context/AuthContext";
+import { useAuth } from "../../context/authContextObject";
 
 const TABS = [
   { id: "overview", label: "Overview", icon: ShieldCheck },

@@ -3,9 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Bell, Check, CheckCheck, Loader2, Trash2 } from "lucide-react";
 import toast from "react-hot-toast";
 
-import Navbar from "../../components/layout/Navbar";
-import Sidebar from "../../components/layout/Sidebar";
-import { useAuth } from "../../context/AuthContext";
+import { useAuth } from "../../context/authContextObject";
 import { useNotifications } from "../../context/notificationContextObject";
 import {
   formatTimeAgo,
@@ -86,15 +84,7 @@ function Notifications() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f3f5f8]">
-      <Navbar />
-
-      <main className="mx-auto grid max-w-7xl grid-cols-1 items-start gap-6 px-4 py-6 md:grid-cols-12">
-        <div className="w-full md:col-span-4 lg:col-span-3 lg:sticky lg:top-24 lg:self-start">
-          <Sidebar />
-        </div>
-
-        <section className="space-y-4 md:col-span-8 lg:col-span-9">
+    <section className="space-y-4 md:col-span-8 lg:col-span-9">
           {/* Header Card */}
           <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-4">
@@ -267,9 +257,7 @@ function Notifications() {
               </div>
             )}
           </div>
-        </section>
-      </main>
-    </div>
+    </section>
   );
 }
 

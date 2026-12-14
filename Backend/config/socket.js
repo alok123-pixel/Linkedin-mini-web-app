@@ -1,5 +1,6 @@
 import { Server } from "socket.io";
 import jwt from "jsonwebtoken";
+import mongoose from "mongoose";
 import User from "../models/user.model.js";
 
 let io = null;
@@ -64,6 +65,18 @@ export function initSocket(httpServer) {
   io.on("connection", (socket) => {
     const userRoom = socket.user._id.toString();
     socket.join(userRoom);
+
+    socket.on("post:join", (postId) => {
+      if (typeof postId === "string" && mongoose.Types.ObjectId.isValid(postId)) {
+        socket.join(`post:${postId}`);
+      }
+    });
+
+    socket.on("post:leave", (postId) => {
+      if (typeof postId === "string" && mongoose.Types.ObjectId.isValid(postId)) {
+        socket.leave(`post:${postId}`);
+      }
+    });
   });
 
   return io;
@@ -72,6 +85,11 @@ export function initSocket(httpServer) {
 export function emitToUser(userId, event, payload) {
   if (!io || !userId) return;
   io.to(userId.toString()).emit(event, payload);
+}
+
+export function emitToPostRoom(postId, event, payload) {
+  if (!io || !postId) return;
+  io.to(`post:${postId.toString()}`).emit(event, payload);
 }
 
 export function emitToAll(event, payload) {

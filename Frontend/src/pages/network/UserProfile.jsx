@@ -21,8 +21,6 @@ import {
   X,
 } from "lucide-react";
 
-import Navbar from "../../components/layout/Navbar";
-import Sidebar from "../../components/layout/Sidebar";
 import UserAvatar from "../../components/common/UserAvatar";
 import VerifiedBadge from "../../components/common/VerifiedBadge";
 import api from "../../services/api";
@@ -183,15 +181,7 @@ function UserProfile() {
   const locationDisplay = formatFullLocation(profile);
 
   return (
-    <div className="min-h-screen bg-[#f3f5f8]">
-      <Navbar />
-
-      <main className="mx-auto grid max-w-7xl grid-cols-1 items-start gap-6 px-4 py-6 md:grid-cols-12">
-        <div className="w-full md:col-span-4 lg:col-span-3 lg:sticky lg:top-24 lg:self-start">
-          <Sidebar />
-        </div>
-
-        <div className="min-w-0 space-y-5 md:col-span-8 lg:col-span-9">
+    <div className="min-w-0 space-y-5 md:col-span-8 lg:col-span-9">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <button
               type="button"
@@ -636,8 +626,6 @@ function UserProfile() {
               )}
             </>
           )}
-        </div>
-      </main>
     </div>
   );
 }

@@ -65,8 +65,11 @@ applicationSchema.index(
   { unique: true }
 );
 
-// Useful for company application dashboard
+// Useful for company application dashboard and candidate application history
 applicationSchema.index({ job: 1, status: 1 });
+applicationSchema.index({ job: 1, appliedAt: -1 });
+applicationSchema.index({ candidate: 1, appliedAt: -1 });
+applicationSchema.index({ createdAt: -1 });
 
 const Application = mongoose.model(
   "Application",

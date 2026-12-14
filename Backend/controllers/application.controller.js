@@ -252,7 +252,7 @@ export const getJobApplications = async (req, res, next) => {
       });
     }
 
-    const job = await Job.findById(jobId).select("company");
+    const job = await Job.findById(jobId).select("company").lean();
 
     if (!job) {
       return res.status(404).json({

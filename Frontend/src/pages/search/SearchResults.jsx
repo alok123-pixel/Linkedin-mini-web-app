@@ -12,14 +12,12 @@ import {
   Users,
 } from "lucide-react";
 
-import Navbar from "../../components/layout/Navbar";
-import Sidebar from "../../components/layout/Sidebar";
 import VerifiedBadge from "../../components/common/VerifiedBadge";
 import JobCard from "../../components/jobs/JobCard";
 import ApplyJobModal from "../../components/jobs/ApplyJobModal";
 import PostCard from "../../components/feed/PostCard";
 import api from "../../services/api";
-import { useAuth } from "../../context/AuthContext";
+import { useAuth } from "../../context/authContextObject";
 
 function PersonResultCard({ item, onConnect, connectingId, canConnect = true }) {
   const isCompany = item.role === "company";
@@ -234,15 +232,8 @@ function SearchResults() {
   const showPosts = activeTab === "all" || activeTab === "posts";
 
   return (
-    <div className="min-h-screen bg-[#f3f5f8]">
-      <Navbar />
-
-      <main className="mx-auto grid max-w-7xl grid-cols-1 items-start gap-6 px-4 py-6 md:grid-cols-12">
-        <div className="w-full md:col-span-4 lg:col-span-3 lg:sticky lg:top-24 lg:self-start">
-          <Sidebar />
-        </div>
-
-        <section className="space-y-4 md:col-span-8 lg:col-span-9">
+    <>
+      <section className="space-y-4 md:col-span-8 lg:col-span-9">
           {/* Header & Tabs */}
           <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
             <div className="flex items-center gap-3">
@@ -387,7 +378,6 @@ function SearchResults() {
             </div>
           )}
         </section>
-      </main>
 
       {applyingJob && (
         <ApplyJobModal
@@ -397,7 +387,7 @@ function SearchResults() {
           onSubmit={handleApplySubmit}
         />
       )}
-    </div>
+    </>
   );
 }
 

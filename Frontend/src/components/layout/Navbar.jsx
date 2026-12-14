@@ -12,7 +12,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
-import { useAuth } from "../../context/AuthContext";
+import { useAuth } from "../../context/authContextObject";
 import brighterLogo from "../../assets/brighter-logo.png";
 import NotificationBell from "../notifications/NotificationBell";
 import NavbarSearch from "../search/NavbarSearch";

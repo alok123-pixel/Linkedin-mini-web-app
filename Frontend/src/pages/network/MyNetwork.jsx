@@ -15,8 +15,6 @@ import {
   X,
 } from "lucide-react";
 
-import Navbar from "../../components/layout/Navbar";
-import Sidebar from "../../components/layout/Sidebar";
 import VerifiedBadge from "../../components/common/VerifiedBadge";
 import api from "../../services/api";
 import { useDebounce } from "../../hooks/useDebounce";
@@ -193,15 +191,7 @@ function MyNetwork() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f3f5f8]">
-      <Navbar />
-
-      <main className="mx-auto grid max-w-7xl grid-cols-1 items-start gap-6 px-4 py-6 md:grid-cols-12">
-        <div className="w-full md:col-span-4 lg:col-span-3 lg:sticky lg:top-24 lg:self-start">
-          <Sidebar />
-        </div>
-
-        <div className="min-w-0 space-y-5 md:col-span-8 lg:col-span-9">
+    <div className="min-w-0 space-y-5 md:col-span-8 lg:col-span-9">
           {/* Header & Tabs */}
           <div className="flex flex-col justify-between gap-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center">
             <div>
@@ -589,8 +579,6 @@ function MyNetwork() {
               </p>
             </div>
           )}
-        </div>
-      </main>
     </div>
   );
 }

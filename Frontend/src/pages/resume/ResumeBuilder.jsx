@@ -24,7 +24,7 @@ import SkillsForm from "../../components/resume/SkillsForm";
 import ResumePreview from "../../components/resume/ResumePreview";
 import SendResumeEmailModal from "../../components/resume/SendResumeEmailModal";
 import api from "../../services/api";
-import { useAuth } from "../../context/AuthContext";
+import { useAuth } from "../../context/authContextObject";
 
 const SECTIONS = [
   { id: "personal", name: "Personal Info" },

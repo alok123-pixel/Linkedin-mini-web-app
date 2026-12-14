@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import Resume from "../models/resume/resume.model.js";
 import ResumeTemplate from "../models/resume/resumeTemplate.model.js";
 import { sendEmail } from "../utils/sendEmail.js";
+import { getOrSetCache } from "../utils/ttlCache.js";
 
 function escapeHtml(value = "") {
   return String(value)
@@ -37,10 +38,16 @@ function pickResumeFields(body) {
 // GET ACTIVE RESUME TEMPLATES PROVIDED BY ADMIN
 export const getAvailableResumeTemplates = async (req, res, next) => {
   try {
-    const templates = await ResumeTemplate.find({ isActive: true })
-      .sort({ createdAt: 1 })
-      .lean();
+    const templates = await getOrSetCache(
+      "templates:active",
+      5 * 60 * 1000,
+      async () =>
+        ResumeTemplate.find({ isActive: true })
+          .sort({ createdAt: 1 })
+          .lean()
+    );
 
+    res.set("Cache-Control", "public, max-age=300");
     return res.status(200).json({
       success: true,
       templates,
@@ -191,6 +198,7 @@ export const getPublicResumeById = async (req, res, next) => {
       }
     }
 
+    res.set("Cache-Control", "public, max-age=60");
     return res.status(200).json({
       success: true,
       resume,

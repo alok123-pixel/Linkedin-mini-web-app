@@ -19,9 +19,10 @@ import {
 } from "lucide-react";
 
 import api from "../../services/api";
-import { useAuth } from "../../context/AuthContext";
+import { useAuth } from "../../context/authContextObject";
 import ImageUploadField from "../ImageUploadField";
 import UserAvatar from "../common/UserAvatar";
+import { optimizeImageUrl } from "../../utils/imageUrl";
 
 function PostCard({
   post,
@@ -68,12 +69,19 @@ function PostCard({
 
   // Synchronize post data
   useEffect(() => {
-    setLiked(post.isLiked ?? false);
-    setSaved(post.isSaved ?? false);
-    setLikesCount(post.likesCount ?? 0);
-    setCommentsCount(post.commentsCount ?? 0);
-    setEditContent(post.content || "");
-    setEditImage(post.image || "");
+    let ignore = false;
+    Promise.resolve().then(() => {
+      if (ignore) return;
+      setLiked(post.isLiked ?? false);
+      setSaved(post.isSaved ?? false);
+      setLikesCount(post.likesCount ?? 0);
+      setCommentsCount(post.commentsCount ?? 0);
+      setEditContent(post.content || "");
+      setEditImage(post.image || "");
+    });
+    return () => {
+      ignore = true;
+    };
   }, [
     post.isLiked,
     post.isSaved,
@@ -159,9 +167,20 @@ function PostCard({
     window.addEventListener("comment:new", handleSocketCommentNew);
     window.addEventListener("comment:deleted", handleSocketCommentDeleted);
 
+    if (post._id) {
+      window.dispatchEvent(
+        new CustomEvent("socket:post:join", { detail: { postId: post._id } })
+      );
+    }
+
     return () => {
       window.removeEventListener("comment:new", handleSocketCommentNew);
       window.removeEventListener("comment:deleted", handleSocketCommentDeleted);
+      if (post._id) {
+        window.dispatchEvent(
+          new CustomEvent("socket:post:leave", { detail: { postId: post._id } })
+        );
+      }
     };
   }, [post._id]);
 
@@ -545,7 +564,7 @@ function PostCard({
       {post.image && (
         <div className="mt-4 overflow-hidden rounded-xl border border-gray-100">
           <img
-            src={post.image}
+            src={optimizeImageUrl(post.image, { width: 1200 })}
             alt="Post attachment"
             loading="lazy"
             decoding="async"

@@ -12,8 +12,6 @@ import {
   Search,
 } from "lucide-react";
 
-import Navbar from "../../components/layout/Navbar";
-import Sidebar from "../../components/layout/Sidebar";
 import JobCard from "../../components/jobs/JobCard";
 import JobFormModal from "../../components/jobs/JobFormModal";
 import ApplyJobModal from "../../components/jobs/ApplyJobModal";
@@ -24,7 +22,7 @@ import {
   SALARY_FILTER_OPTIONS,
 } from "../../components/jobs/jobConstants";
 import api from "../../services/api";
-import { useAuth } from "../../context/AuthContext";
+import { useAuth } from "../../context/authContextObject";
 import { useDebounce } from "../../hooks/useDebounce";
 
 const APPLICATION_BADGE_STYLES = {
@@ -47,6 +45,9 @@ function Jobs() {
   );
 
   const [jobs, setJobs] = useState([]);
+  const [browsePage, setBrowsePage] = useState(1);
+  const [browseTotalPages, setBrowseTotalPages] = useState(1);
+  const [loadingMoreBrowse, setLoadingMoreBrowse] = useState(false);
   const [myJobs, setMyJobs] = useState([]);
   const [myApplications, setMyApplications] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -98,25 +99,63 @@ function Jobs() {
   const [selectedJobForApplicants, setSelectedJobForApplicants] =
     useState(null);
 
-  const fetchBrowseJobs = useCallback(async () => {
-    const params = {};
-    if (debouncedSearch.trim()) params.search = debouncedSearch.trim();
-    if (employmentType) params.employmentType = employmentType;
-    if (debouncedLocation.trim()) params.location = debouncedLocation.trim();
-    if (departmentFilter) params.department = departmentFilter;
-    if (minSalaryFilter) params.minSalary = minSalaryFilter;
-    if (experienceFilter) params.candidateExperience = experienceFilter;
+  const buildBrowseParams = useCallback(
+    (targetPage = 1) => {
+      const params = { page: targetPage, limit: 12 };
+      if (debouncedSearch.trim()) params.search = debouncedSearch.trim();
+      if (employmentType) params.employmentType = employmentType;
+      if (debouncedLocation.trim()) params.location = debouncedLocation.trim();
+      if (departmentFilter) params.department = departmentFilter;
+      if (minSalaryFilter) params.minSalary = minSalaryFilter;
+      if (experienceFilter) params.candidateExperience = experienceFilter;
+      return params;
+    },
+    [
+      debouncedSearch,
+      employmentType,
+      debouncedLocation,
+      departmentFilter,
+      minSalaryFilter,
+      experienceFilter,
+    ]
+  );
 
-    const response = await api.get("/jobs", { params });
+  const fetchBrowseJobs = useCallback(async () => {
+    const response = await api.get("/jobs", {
+      params: buildBrowseParams(1),
+    });
     setJobs(response.data.jobs || []);
-  }, [
-    debouncedSearch,
-    employmentType,
-    debouncedLocation,
-    departmentFilter,
-    minSalaryFilter,
-    experienceFilter,
-  ]);
+    setBrowsePage(response.data.pagination?.page || 1);
+    setBrowseTotalPages(response.data.pagination?.totalPages || 1);
+  }, [buildBrowseParams]);
+
+  const handleLoadMoreJobs = async () => {
+    if (loadingMoreBrowse || browsePage >= browseTotalPages) return;
+
+    const nextPage = browsePage + 1;
+    setLoadingMoreBrowse(true);
+    try {
+      const response = await api.get("/jobs", {
+        params: buildBrowseParams(nextPage),
+      });
+      const nextJobs = response.data.jobs || [];
+      setJobs((prev) => {
+        const existingIds = new Set(prev.map((item) => item._id));
+        const incoming = nextJobs.filter((item) => !existingIds.has(item._id));
+        return [...prev, ...incoming];
+      });
+      setBrowsePage(response.data.pagination?.page || nextPage);
+      setBrowseTotalPages(
+        response.data.pagination?.totalPages || browseTotalPages
+      );
+    } catch (error) {
+      toast.error(
+        error.response?.data?.message || "Unable to load more jobs."
+      );
+    } finally {
+      setLoadingMoreBrowse(false);
+    }
+  };
 
   const fetchCompanyJobs = useCallback(async () => {
     const response = await api.get("/jobs/my");
@@ -135,22 +174,15 @@ function Jobs() {
     const loadData = async () => {
       try {
         if (activeTab === "browse") {
-          const params = {};
-          if (debouncedSearch.trim()) params.search = debouncedSearch.trim();
-          if (employmentType) params.employmentType = employmentType;
-          if (debouncedLocation.trim()) {
-            params.location = debouncedLocation.trim();
-          }
-          if (departmentFilter) params.department = departmentFilter;
-          if (minSalaryFilter) params.minSalary = minSalaryFilter;
-          if (experienceFilter) {
-            params.candidateExperience = experienceFilter;
-          }
           const response = await api.get("/jobs", {
-            params,
+            params: buildBrowseParams(1),
             signal: controller.signal,
           });
-          if (!ignore) setJobs(response.data.jobs || []);
+          if (!ignore) {
+            setJobs(response.data.jobs || []);
+            setBrowsePage(response.data.pagination?.page || 1);
+            setBrowseTotalPages(response.data.pagination?.totalPages || 1);
+          }
         } else if (activeTab === "my-jobs" && isCompany) {
           const response = await api.get("/jobs/my", {
             signal: controller.signal,
@@ -179,17 +211,7 @@ function Jobs() {
       ignore = true;
       controller.abort();
     };
-  }, [
-    activeTab,
-    debouncedSearch,
-    employmentType,
-    debouncedLocation,
-    departmentFilter,
-    minSalaryFilter,
-    experienceFilter,
-    isCompany,
-    isCandidate,
-  ]);
+  }, [activeTab, buildBrowseParams, isCandidate, isCompany]);
 
   const handleSaveJob = async (payload) => {
     try {
@@ -269,17 +291,9 @@ function Jobs() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f3f5f8]">
-      <Navbar />
-
-      <main className="mx-auto grid max-w-7xl grid-cols-1 items-start gap-6 px-4 py-6 md:grid-cols-12">
-        {/* Left Sidebar */}
-        <div className="w-full md:col-span-4 lg:col-span-3 lg:sticky lg:top-24 lg:self-start">
-          <Sidebar />
-        </div>
-
-        {/* Main Content */}
-        <div className="min-w-0 space-y-5 md:col-span-8 lg:col-span-9">
+    <>
+      {/* Main Content */}
+      <div className="min-w-0 space-y-5 md:col-span-8 lg:col-span-9">
           {/* Header & Tabs */}
           <div className="flex flex-col justify-between gap-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center">
             <div>
@@ -588,6 +602,22 @@ function Jobs() {
                   onApply={setApplyingJob}
                 />
               ))}
+
+              {browsePage < browseTotalPages && (
+                <div className="flex justify-center pt-2">
+                  <button
+                    type="button"
+                    onClick={handleLoadMoreJobs}
+                    disabled={loadingMoreBrowse}
+                    className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-5 py-2.5 text-sm font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {loadingMoreBrowse && (
+                      <Loader2 size={15} className="animate-spin" />
+                    )}
+                    {loadingMoreBrowse ? "Loading more jobs..." : "Load More Jobs"}
+                  </button>
+                </div>
+              )}
             </div>
           ) : (
             <div className="rounded-2xl border border-gray-200 bg-white p-12 text-center shadow-sm">
@@ -604,7 +634,6 @@ function Jobs() {
             </div>
           )}
         </div>
-      </main>
 
       {showJobForm && (
         <JobFormModal
@@ -633,7 +662,7 @@ function Jobs() {
           onClose={() => setSelectedJobForApplicants(null)}
         />
       )}
-    </div>
+    </>
   );
 }
 

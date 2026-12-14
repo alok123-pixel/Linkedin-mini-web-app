@@ -4,7 +4,7 @@ import { Menu, Sparkles, X, ChevronRight } from "lucide-react";
 
 import brighterLogo from "../assets/brighter-logo.png";
 import Footer from "../components/layout/Footer";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/authContextObject";
 
 function Landing() {
   const [mobileOpen, setMobileOpen] = useState(false);

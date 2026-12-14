@@ -3,6 +3,7 @@ import { Routes, Route, Navigate } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 
 import ProtectedRoute from "./routes/ProtectedRoutes";
+import MainLayout from "./components/layout/MainLayout";
 import { AppPageSkeleton } from "./components/common/PageSkeleton";
 
 const Landing = lazy(() => import("./pages/Landing"));
@@ -50,19 +51,23 @@ function App() {
 
           {/* Protected routes */}
           <Route element={<ProtectedRoute />}>
-            <Route path="/jobs" element={<Jobs />} />
-            <Route path="/notifications" element={<Notifications />} />
-            <Route path="/search" element={<SearchResults />} />
-          </Route>
+            <Route element={<MainLayout />}>
+              <Route path="/jobs" element={<Jobs />} />
+              <Route path="/notifications" element={<Notifications />} />
+              <Route path="/search" element={<SearchResults />} />
 
-          <Route
-            element={<ProtectedRoute allowedRoles={["candidate", "company"]} />}
-          >
-            <Route path="/feed" element={<Feed />} />
-            <Route path="/saved-posts" element={<SavedPosts />} />
-            <Route path="/network" element={<MyNetwork />} />
-            <Route path="/profile/:userId" element={<UserProfile />} />
-            <Route path="/my-posts" element={<MyPosts />} />
+              <Route
+                element={
+                  <ProtectedRoute allowedRoles={["candidate", "company"]} />
+                }
+              >
+                <Route path="/feed" element={<Feed />} />
+                <Route path="/saved-posts" element={<SavedPosts />} />
+                <Route path="/network" element={<MyNetwork />} />
+                <Route path="/profile/:userId" element={<UserProfile />} />
+                <Route path="/my-posts" element={<MyPosts />} />
+              </Route>
+            </Route>
           </Route>
 
           <Route element={<ProtectedRoute allowedRoles={["candidate"]} />}>

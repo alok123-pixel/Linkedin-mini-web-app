@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Building2, UserRound } from "lucide-react";
+import { optimizeImageUrl } from "../../utils/imageUrl";
 
 function UserAvatar({
   src,
@@ -9,14 +10,21 @@ function UserAvatar({
   alt,
 }) {
   const [failedSrc, setFailedSrc] = useState(null);
-  const showImage = Boolean(src && failedSrc !== src);
+  const optimizedSrc = optimizeImageUrl(src, {
+    width: 160,
+    height: 160,
+    crop: "at_max",
+  });
+  const showImage = Boolean(optimizedSrc && failedSrc !== optimizedSrc);
 
   if (showImage) {
     return (
       <img
-        src={src}
+        src={optimizedSrc}
         alt={alt || name || "Profile"}
-        onError={() => setFailedSrc(src)}
+        loading="lazy"
+        decoding="async"
+        onError={() => setFailedSrc(optimizedSrc)}
         className="h-full w-full object-cover"
       />
     );
