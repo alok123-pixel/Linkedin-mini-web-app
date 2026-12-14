@@ -1,9 +1,17 @@
 import express from 'express';
-import { createCompanyProfile,getMyCompanyProfile,updateCompanyProfile } from '../controllers/company.controller.js';
+import {
+  createCompanyProfile,
+  getCompanyDirectory,
+  getMyCompanyProfile,
+  updateCompanyProfile,
+} from '../controllers/company.controller.js';
 import { protect,authorize } from '../middlewares/auth.middleware.js';
 
 
 const router = express.Router();
+
+// search parent companies directory
+router.get('/directory', protect, authorize('company'), getCompanyDirectory);
 
 
 // create company profile

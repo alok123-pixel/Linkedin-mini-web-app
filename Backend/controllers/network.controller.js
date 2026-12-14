@@ -6,6 +6,7 @@ import CompanyProfile from "../models/companyprofile.model.js";
 import Post from "../models/post.model.js";
 import Job from "../models/job/job.model.js";
 import { createNotification } from "../utils/createNotification.js";
+import { getCompanyHierarchy } from "../utils/companyHierarchy.js";
 
 async function loadProfilesMap(users) {
   const candidateIds = users
@@ -530,10 +531,16 @@ export const getUserProfileDetails = async (req, res, next) => {
       }
     }
 
+    const companyHierarchy =
+      targetUser.role === "company"
+        ? await getCompanyHierarchy(targetUser._id, profile)
+        : null;
+
     return res.status(200).json({
       success: true,
       user: targetUser,
       profile: profile || null,
+      companyHierarchy,
       stats: {
         connectionsCount: targetAcceptedConnections.length,
         mutualConnectionsCount,

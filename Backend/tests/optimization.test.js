@@ -20,6 +20,7 @@ import {
   notFoundHandler,
 } from "../middlewares/errorHandler.middleware.js";
 import Notification from "../models/notification.model.js";
+import CompanyProfile from "../models/companyprofile.model.js";
 import { optimizeImageUrl } from "../../Frontend/src/utils/imageUrl.js";
 
 test("ttlCache stores, expires, caches loaders, and invalidates prefixes", async () => {
@@ -218,4 +219,30 @@ test("Notification schema supports post_created and job_created admin notificati
     entityId,
   });
   await jobNotif.validate();
+});
+
+test("CompanyProfile schema supports parentCompany and office branches", async () => {
+  const selfUserId = "507f1f77bcf86cd799439021";
+  const parentUserId = "507f1f77bcf86cd799439022";
+
+  const parentProfile = new CompanyProfile({
+    user: selfUserId,
+    companyName: "Brighter Tech HQ",
+    branches: [
+      { branchName: "Bengaluru HQ", location: "Bengaluru, IN", isMainBranch: true },
+      { branchName: "Pune Office", location: "Pune, IN", isMainBranch: false },
+    ],
+  });
+  await parentProfile.validate();
+  assert.equal(parentProfile.parentCompany, null);
+  assert.equal(parentProfile.branches.length, 2);
+  assert.equal(parentProfile.branches[0].isMainBranch, true);
+
+  const branchProfile = new CompanyProfile({
+    user: "507f1f77bcf86cd799439023",
+    companyName: "Brighter Tech Pune",
+    parentCompany: parentUserId,
+  });
+  await branchProfile.validate();
+  assert.equal(branchProfile.parentCompany.toString(), parentUserId);
 });

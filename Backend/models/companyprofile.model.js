@@ -87,6 +87,34 @@ const companyProfileSchema = new mongoose.Schema(
         "1000+",
       ],
     },
+
+    parentCompany: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+      index: true,
+    },
+
+    branches: [
+      {
+        branchName: {
+          type: String,
+          trim: true,
+          required: true,
+          maxlength: 120,
+        },
+        location: {
+          type: String,
+          trim: true,
+          default: "",
+          maxlength: 160,
+        },
+        isMainBranch: {
+          type: Boolean,
+          default: false,
+        },
+      },
+    ],
   },
   {
     timestamps: true,

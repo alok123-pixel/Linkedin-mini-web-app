@@ -23,6 +23,9 @@ import {
 
 import UserAvatar from "../../components/common/UserAvatar";
 import VerifiedBadge from "../../components/common/VerifiedBadge";
+import CompanyHierarchySection, {
+  CompanyHierarchyBadge,
+} from "../../components/company/CompanyHierarchySection";
 import api from "../../services/api";
 
 function normalizeWebsiteUrl(url) {
@@ -168,6 +171,7 @@ function UserProfile() {
 
   const targetUser = data?.user;
   const profile = data?.profile;
+  const companyHierarchy = data?.companyHierarchy || null;
   const stats = data?.stats || {};
   const connection = data?.connection || {};
   const activeJobs = data?.activeJobs || [];
@@ -326,6 +330,9 @@ function UserProfile() {
                         showPending
                       />
                     )}
+                    {isCompany && (
+                      <CompanyHierarchyBadge hierarchy={companyHierarchy} />
+                    )}
                     <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-semibold capitalize text-gray-600">
                       {targetUser.role}
                     </span>
@@ -468,6 +475,11 @@ function UserProfile() {
                       </div>
                     </dl>
                   </section>
+
+                  <CompanyHierarchySection
+                    hierarchy={companyHierarchy}
+                    companyName={displayName}
+                  />
 
                   {/* Active Jobs */}
                   {activeJobs.length > 0 && (
