@@ -3,6 +3,7 @@ import Job from "../models/job/job.model.js";
 import CompanyProfile from "../models/companyprofile.model.js";
 import Application from "../models/application/application.model.js";
 import User from "../models/user.model.js";
+import { notifyAdmins } from "../utils/createNotification.js";
 
 const ALLOWED_EMPLOYMENT_TYPES = [
   "full-time",
@@ -187,6 +188,25 @@ export const createJob = async (req, res, next) => {
     await createdJob.populate("company", "name email role");
 
     const [enrichedJob] = await enrichJobs([createdJob.toObject()], req.user);
+
+    const companyDisplayName =
+      enrichedJob?.companyProfile?.companyName ||
+      enrichedJob?.company?.name ||
+      req.user.name ||
+      "A company";
+    const jobActionLabel =
+      createdJob.status === "active"
+        ? "posted a new job"
+        : `created a ${createdJob.status} job`;
+
+    await notifyAdmins({
+      actor: req.user._id,
+      type: "job_created",
+      message: `${companyDisplayName} ${jobActionLabel}: ${createdJob.title}`,
+      link: "/admin?tab=jobs",
+      entityType: "job",
+      entityId: createdJob._id,
+    });
 
     return res.status(201).json({
       success: true,

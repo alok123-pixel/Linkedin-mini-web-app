@@ -19,6 +19,7 @@ import {
   healthCheckHandler,
   notFoundHandler,
 } from "../middlewares/errorHandler.middleware.js";
+import Notification from "../models/notification.model.js";
 import { optimizeImageUrl } from "../../Frontend/src/utils/imageUrl.js";
 
 test("ttlCache stores, expires, caches loaders, and invalidates prefixes", async () => {
@@ -189,4 +190,32 @@ test("healthCheckHandler, notFoundHandler, and global errorHandler return struct
     console.error = origConsoleError;
     await new Promise((resolve) => server.close(resolve));
   }
+});
+
+test("Notification schema supports post_created and job_created admin notification types", async () => {
+  const recipientId = "507f1f77bcf86cd799439011";
+  const actorId = "507f1f77bcf86cd799439012";
+  const entityId = "507f1f77bcf86cd799439013";
+
+  const postNotif = new Notification({
+    recipient: recipientId,
+    actor: actorId,
+    type: "post_created",
+    message: "Priya (Candidate) published a new post.",
+    link: "/admin?tab=posts",
+    entityType: "post",
+    entityId,
+  });
+  await postNotif.validate();
+
+  const jobNotif = new Notification({
+    recipient: recipientId,
+    actor: actorId,
+    type: "job_created",
+    message: "Acme Corp posted a new job: Backend Engineer",
+    link: "/admin?tab=jobs",
+    entityType: "job",
+    entityId,
+  });
+  await jobNotif.validate();
 });

@@ -4,6 +4,7 @@ import Post from "../models/post.model.js";
 import { enrichPostsWithEngagement } from "../utils/postEnrichment.js";
 import { attachAuthorProfileImages } from "../utils/authorProfileEnrichment.js";
 import { uploadBufferToImageKit } from "../utils/imageUpload.js";
+import { notifyAdmins } from "../utils/createNotification.js";
 
 // CREATE POST
 export const createPost = async (req, res, next) => {
@@ -31,6 +32,21 @@ export const createPost = async (req, res, next) => {
 
     await post.populate("author", "name email role");
     const [enrichedPost] = await attachAuthorProfileImages([post.toObject()]);
+
+    if (req.user.role === "candidate" || req.user.role === "company") {
+      const actorName = enrichedPost?.author?.name || req.user.name || "A member";
+      const actorRoleLabel =
+        req.user.role === "company" ? "Company" : "Candidate";
+
+      await notifyAdmins({
+        actor: req.user._id,
+        type: "post_created",
+        message: `${actorName} (${actorRoleLabel}) published a new post.`,
+        link: "/admin?tab=posts",
+        entityType: "post",
+        entityId: post._id,
+      });
+    }
 
     return res.status(201).json({
       success: true,

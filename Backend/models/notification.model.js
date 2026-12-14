@@ -23,6 +23,8 @@ const notificationSchema = new mongoose.Schema(
         "job_applied",
         "application_status",
         "company_verification",
+        "post_created",
+        "job_created",
       ],
       required: true,
     },

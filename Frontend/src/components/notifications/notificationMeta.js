@@ -2,6 +2,7 @@ import {
   BadgeCheck,
   BriefcaseBusiness,
   CheckCircle2,
+  FileText,
   Heart,
   MessageSquare,
   UserCheck,
@@ -43,6 +44,16 @@ const TYPE_META = {
     icon: BadgeCheck,
     badgeClass: "bg-blue-50 text-blue-600",
     label: "Company verification",
+  },
+  post_created: {
+    icon: FileText,
+    badgeClass: "bg-indigo-50 text-indigo-600",
+    label: "New post",
+  },
+  job_created: {
+    icon: BriefcaseBusiness,
+    badgeClass: "bg-emerald-50 text-emerald-600",
+    label: "New job post",
   },
 };
 
@@ -112,8 +123,13 @@ export function getNotificationTarget(item, userRole) {
     }
   }
 
-  if (userRole === "admin" && item.link === "/feed") {
-    return "/admin?tab=posts";
+  if (userRole === "admin") {
+    if (item.type === "post_created" || item.link === "/feed") {
+      return "/admin?tab=posts";
+    }
+    if (item.type === "job_created" || item.entityType === "job") {
+      return item.link || "/admin?tab=jobs";
+    }
   }
 
   return item.link || defaultPath;

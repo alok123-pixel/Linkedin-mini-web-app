@@ -1,4 +1,5 @@
 import Notification from "../models/notification.model.js";
+import User from "../models/user.model.js";
 import { emitToUser } from "../config/socket.js";
 import { enrichNotificationsWithActors } from "./notificationEnrichment.js";
 
@@ -71,5 +72,46 @@ export async function createNotification({
   } catch (error) {
     console.error("Failed to create notification:", error.message);
     return null;
+  }
+}
+
+/**
+ * Broadcast an in-app + real-time notification to all active admins.
+ */
+export async function notifyAdmins({
+  actor,
+  type,
+  message,
+  link = "/admin",
+  entityType = null,
+  entityId = null,
+}) {
+  try {
+    if (!actor || !type || !message) return [];
+
+    const admins = await User.find({ role: "admin", status: "active" })
+      .select("_id")
+      .lean();
+
+    if (!admins.length) return [];
+
+    const results = await Promise.all(
+      admins.map((admin) =>
+        createNotification({
+          recipient: admin._id,
+          actor,
+          type,
+          message,
+          link,
+          entityType,
+          entityId,
+        })
+      )
+    );
+
+    return results.filter(Boolean);
+  } catch (error) {
+    console.error("Failed to notify admins:", error.message);
+    return [];
   }
 }
